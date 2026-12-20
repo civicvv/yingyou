@@ -246,5 +246,25 @@ public class GuestRecordMigrationService {
                     .param("guestId", guestLearnerId)
                     .update();
         }
+
+        jdbcClient.sql("""
+                        delete from study_plan_day g
+                        where g.learner_id = :guestId
+                          and exists (
+                              select 1 from study_plan_day a
+                              where a.learner_id = :accountId and a.plan_date = g.plan_date
+                          )
+                        """)
+                .param("accountId", accountLearnerId)
+                .param("guestId", guestLearnerId)
+                .update();
+        jdbcClient.sql("update study_plan_day set learner_id = :accountId where learner_id = :guestId")
+                .param("accountId", accountLearnerId)
+                .param("guestId", guestLearnerId)
+                .update();
+        jdbcClient.sql("update level_assessment set learner_id = :accountId where learner_id = :guestId")
+                .param("accountId", accountLearnerId)
+                .param("guestId", guestLearnerId)
+                .update();
     }
 }

@@ -246,7 +246,7 @@ public class AssessmentService {
     }
 
     /**
-     * 定制练习使用最近一次完成测评的词汇档；没有测评时由调用方按 V1 处理。
+     * 取最近一次完成测评的词汇档；没有测评时由调用方按 V1 处理。
      */
     @Transactional(readOnly = true)
     public Optional<String> latestVocabBand(UUID learnerId) {

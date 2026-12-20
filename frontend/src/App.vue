@@ -30,7 +30,7 @@ onMounted(() => {
         <RouterLink class="header-link" to="/assessment" :class="{ 'router-link-active': $route.name === 'assessment-result' || $route.name === 'vocabulary-assessment' }">
           <Icon name="quiz" />水平测试
         </RouterLink>
-        <RouterLink class="header-link" to="/personalized"><Icon name="target" />定制练习</RouterLink>
+        <RouterLink class="header-link" to="/goal"><Icon name="target" />重新选择目标</RouterLink>
       </nav>
       <div class="identity">
         <span v-if="kind === 'UNKNOWN'" class="identity-text">正在识别身份</span>

@@ -1,12 +1,15 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { useIdentityStore } from '@/features/account/identity'
 import Icon from '@/shared/Icon.vue'
 import { useCorrectSound } from '@/shared/useCorrectSound'
 import AnswerBurst from './AnswerBurst.vue'
 import { axes, goals, lessons, questions, report, score } from './level'
+import { submitLevelAssessment, type StudyPlan } from '@/features/plan/api'
 
 const identity = useIdentityStore()
+const route = useRoute()
 const correctSound = useCorrectSound()
 const goalIndex = ref(0)
 const selection = ref(0)
@@ -26,6 +29,10 @@ const pending = computed(() => results.value.indexOf(null))
 const saved = ref(true)
 const playing = ref(false)
 const audioError = ref(false)
+const saving = ref(false)
+const submitted = ref(false)
+const reportError = ref<string | null>(null)
+const generatedPlan = ref<StudyPlan | null>(null)
 let voice: SpeechSynthesisUtterance | null = null
 
 // 只在当前标签页保留该学习者的短测，不覆盖服务器的词汇分档。
@@ -45,16 +52,24 @@ function restore() {
   selection.value = 0
   try {
     const data = JSON.parse(sessionStorage.getItem(key.value) ?? 'null')
-    if (!data || !Number.isInteger(data.goal) || !goals[data.goal] ||
-        !Array.isArray(data.results) || data.results.length > questions.length) return
-    if (data.results.every((v: unknown, i: number) =>
-      v === 0 || v === 1 || (v === null && questions[i].audio))) {
+    if (data && Number.isInteger(data.goal) && goals[data.goal] &&
+        Array.isArray(data.results) && data.results.length <= questions.length &&
+        data.results.every((v: unknown, i: number) =>
+          v === 0 || v === 1 || (v === null && questions[i].audio))) {
       goalIndex.value = data.goal
       selection.value = data.goal
       results.value = data.results
     }
   } catch {
     saved.value = false
+  }
+  const requestedGoal = typeof route.query.goal === 'string' ? route.query.goal : null
+  if (requestedGoal && results.value.length === 0) {
+    const index = goals.findIndex((item) => item.code === requestedGoal)
+    if (index >= 0) {
+      goalIndex.value = index
+      selection.value = index
+    }
   }
 }
 watch(key, restore, { immediate: true })
@@ -108,11 +123,40 @@ function openQuestion(index: number) {
   selected.value = []
   position.value = index
   screen.value = index === questions.length ? 'report' : 'test'
+  if (screen.value === 'report') {
+    void persistReport()
+  }
+}
+
+async function persistReport() {
+  if (saving.value || submitted.value || results.value.length < questions.length) {
+    return
+  }
+  saving.value = true
+  reportError.value = null
+  try {
+    await identity.ensureGuest()
+    generatedPlan.value = await submitLevelAssessment({
+      goal: goal.value.code,
+      answers: questions.map((item, index) => ({
+        axis: item.axis,
+        correct: results.value[index] == null ? null : results.value[index] === 1,
+      })),
+    })
+    submitted.value = true
+  } catch (cause) {
+    reportError.value = cause instanceof Error ? cause.message : '保存测评结果失败，请重试'
+  } finally {
+    saving.value = false
+  }
 }
 
 function start() {
   goalIndex.value = selection.value
   results.value = []
+  submitted.value = false
+  reportError.value = null
+  generatedPlan.value = null
   save()
   openQuestion(0)
 }
@@ -194,7 +238,7 @@ function polygon(values: number[]) {
       <p class="hint">本次使用通用题，目标决定对比标准和训练重点。写作考查句子与邮件结构。进度仅保存在当前标签页。</p>
       <div class="page-actions">
         <button class="button" :disabled="identity.kind === 'UNKNOWN' && identity.loading" @click="start">{{ results.length ? '重新开始测试' : '开始测试' }}</button>
-        <RouterLink class="button button-ghost" to="/personalized">直接练习</RouterLink>
+        <RouterLink class="button button-ghost" to="/goal">重新选择目标</RouterLink>
         <RouterLink class="button button-ghost" to="/assessment/vocabulary">词汇专项测试</RouterLink>
       </div>
     </template>
@@ -290,8 +334,29 @@ function polygon(values: number[]) {
         <p>5 分钟 · 复习错题与易混搭配</p>
         <p v-for="item in assessment.plan" :key="item.axis">{{ item.minutes }} 分钟 · {{ lessons[item.axis] }}</p>
       </div>
+      <div class="panel">
+        <h2>每日学习计划</h2>
+        <p v-if="saving" class="hint">正在保存各项能力得分并生成每日学习计划…</p>
+        <template v-else-if="reportError">
+          <p class="notice notice-error" role="alert">{{ reportError }}</p>
+          <button class="button" @click="persistReport">重试保存并生成计划</button>
+        </template>
+        <template v-else-if="generatedPlan?.assessment">
+          <p>已按六项能力得分匹配题库难度，生成 7 天学习计划。</p>
+          <template v-for="day in generatedPlan.days.filter(item => item.today)" :key="day.id">
+            <p v-if="day.focus.length">
+              <strong>今日重点：</strong>
+              {{ day.focus.map(item => `${item.label}（${item.score ?? '待测'} 分 → ${item.difficulty}）`).join('、') }}
+            </p>
+            <p><strong>今日题库：</strong>{{ day.sentences.map(item => item.promptZh).join('；') }}</p>
+            <p><strong>今日单词：</strong>{{ day.words.map(item => `${item.word} ${item.meaning}`).join('；') }}</p>
+          </template>
+        </template>
+        <p v-else class="hint">完成测试后会自动生成每日学习计划。</p>
+      </div>
       <div class="page-actions">
-        <RouterLink class="button" to="/personalized">去定制练习</RouterLink>
+        <RouterLink class="button" to="/courses">查看学习计划</RouterLink>
+        <RouterLink class="button button-ghost" to="/goal">重新选择目标</RouterLink>
         <button class="button button-ghost" @click="screen = 'goals'">返回目标选择</button>
       </div>
     </template>

@@ -20,8 +20,6 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
-import java.time.OffsetDateTime;
-import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
@@ -117,29 +115,23 @@ public class PracticeService {
     }
 
     @Transactional
-    public PracticeSessionView createPersonalizedSession(UUID learnerId, PersonalizedSessionCommand command) {
+    public PracticeSessionView createPlanSession(UUID learnerId, List<String> sentenceVersionIds) {
         learnerRepository.findByIdForUpdate(learnerId)
                 .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "UNAUTHENTICATED", "需要有效的学习者会话"));
-
-        String digest = digest("PERSONALIZED|" + command.examTrack() + "|" + command.assessmentId()
-                + "|" + command.vocabBand() + "|" + command.baselineDifficulty()
-                + "|" + String.join(",", command.sentenceVersionIds()));
-        PracticeSessionRequestId requestId = new PracticeSessionRequestId(learnerId, command.requestId());
-        Optional<PracticeSessionRequest> existingRequest = sessionRequestRepository.findById(requestId);
-        if (existingRequest.isPresent()) {
-            PracticeSessionRequest record = existingRequest.get();
-            if (!record.getRequestDigest().equals(digest)) {
-                throw conflict("REQUEST_ID_CONFLICT", "相同请求号对应不同请求内容");
-            }
-            PracticeSession session = sessionRepository.findById(record.getSessionId())
-                    .orElseThrow(() -> ApiException.notFound("SESSION_NOT_FOUND", "练习会话不存在"));
-            return view(session);
+        if (sentenceVersionIds == null || sentenceVersionIds.isEmpty()) {
+            throw conflict("PLAN_DAY_EMPTY", "学习计划当天没有可用题目");
         }
 
-        PracticeSession session = sessionRepository
-                .findOpenPersonalizedSession(learnerId, command.examTrack())
-                .orElseGet(() -> createNewPersonalizedSession(learnerId, command));
-        sessionRequestRepository.save(new PracticeSessionRequest(requestId, digest, session.getId(), Instant.now()));
+        Instant now = Instant.now();
+        PracticeSession session = new PracticeSession(UUID.randomUUID(), learnerId,
+                PracticeScenario.PLAN, null, null, sentenceVersionIds.size(),
+                GradingService.VERSION, now);
+        sessionRepository.saveAndFlush(session);
+
+        int position = 1;
+        for (String versionId : sentenceVersionIds) {
+            itemRepository.save(new PracticeItem(UUID.randomUUID(), session.getId(), position++, versionId));
+        }
         return view(session);
     }
 
@@ -340,42 +332,6 @@ public class PracticeService {
             itemRepository.save(new PracticeItem(UUID.randomUUID(), session.getId(), position++,
                     item.getSentenceVersionId()));
         }
-        return session;
-    }
-
-    private PracticeSession createNewPersonalizedSession(UUID learnerId, PersonalizedSessionCommand command) {
-        List<String> versions = command.sentenceVersionIds();
-        if (versions.isEmpty()) {
-            throw conflict("INSUFFICIENT_PRACTICE_ITEMS", "题量不足，无法创建定制练习");
-        }
-        Instant now = Instant.now();
-        PracticeSession session = new PracticeSession(UUID.randomUUID(), learnerId,
-                PracticeScenario.PERSONALIZED, command.examTrack(), versions.size(),
-                GradingService.VERSION, now);
-        sessionRepository.saveAndFlush(session);
-
-        int position = 1;
-        for (String versionId : versions) {
-            itemRepository.save(new PracticeItem(UUID.randomUUID(), session.getId(), position++, versionId));
-        }
-        jdbcClient.sql("""
-                        insert into practice_selection
-                            (practice_session_id, exam_track, assessment_id, vocab_band,
-                             baseline_difficulty, rule_version, fallback_reason,
-                             selected_sentence_versions, created_at)
-                        values (:sessionId, :examTrack, :assessmentId, :vocabBand,
-                                :baseline, :ruleVersion, :fallbackReason, :versions::jsonb, :now)
-                        """)
-                .param("sessionId", session.getId())
-                .param("examTrack", command.examTrack())
-                .param("assessmentId", command.assessmentId())
-                .param("vocabBand", command.vocabBand())
-                .param("baseline", command.baselineDifficulty())
-                .param("ruleVersion", command.ruleVersion())
-                .param("fallbackReason", command.fallbackReason())
-                .param("versions", objectMapper.writeValueAsString(versions))
-                .param("now", OffsetDateTime.ofInstant(now, ZoneOffset.UTC))
-                .update();
         return session;
     }
 
@@ -616,18 +572,6 @@ public class PracticeService {
 
     private record SelectionInfo(String examTrack, String vocabBand, String baselineDifficulty,
                                  String nextDifficultySuggestion) {
-    }
-
-    public record PersonalizedSessionCommand(
-            UUID requestId,
-            String examTrack,
-            UUID assessmentId,
-            String vocabBand,
-            String baselineDifficulty,
-            String ruleVersion,
-            String fallbackReason,
-            List<String> sentenceVersionIds
-    ) {
     }
 
     private enum CommandAction {

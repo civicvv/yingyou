@@ -62,7 +62,7 @@ onMounted(async () => {
       </table>
 
       <div class="page-actions">
-        <RouterLink class="button" to="/personalized">开始定制练习</RouterLink>
+        <RouterLink class="button" to="/goal">重新选择目标</RouterLink>
         <RouterLink class="button button-ghost" to="/courses">直接练习课节</RouterLink>
       </div>
     </template>

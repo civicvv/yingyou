@@ -61,7 +61,7 @@ function accuracyText(value: number) {
         定制批次 · {{ examTrackLabel(result.examTrack) }} · 词汇档 {{ result.vocabBand }}
         · 起始难度 {{ result.baselineDifficulty }}
         <span v-if="result.nextDifficultySuggestion"> · 下批建议 {{ result.nextDifficultySuggestion }}</span>
-        <RouterLink class="button button-small" to="/personalized">查看下一批</RouterLink>
+        <RouterLink class="button button-small" to="/goal">重新选择目标</RouterLink>
       </div>
 
       <dl class="stat-grid">

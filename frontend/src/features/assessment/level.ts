@@ -1,27 +1,27 @@
 export const axes = ['听力理解', '阅读理解', '写作表达', '翻译转换', '词汇语法', '逻辑思辨'] as const
 export const goals = [
   {
-    name: '大学英语四级', topic: '校园通知与日常表达',
+    code: 'CET4', name: '大学英语四级', topic: '校园通知与日常表达',
     target: [70, 72, 64, 65, 70, 60], weights: [25, 25, 15, 15, 12, 8],
   },
   {
-    name: '大学英语六级', topic: '讲座、长阅读与观点对照',
+    code: 'CET6', name: '大学英语六级', topic: '讲座、长阅读与观点对照',
     target: [78, 82, 74, 76, 80, 72], weights: [24, 26, 15, 15, 10, 10],
   },
   {
-    name: '考研英语', topic: '长难句、论证与英译中',
+    code: 'POSTGRAD', name: '考研英语', topic: '长难句、论证与英译中',
     target: [45, 85, 78, 80, 82, 82], weights: [0, 32, 23, 15, 13, 17],
   },
   {
-    name: '雅思', topic: '学术类 · 图表与观点论证',
+    code: 'IELTS_ACADEMIC', name: '雅思', topic: '学术类 · 图表与观点论证',
     target: [82, 80, 82, 58, 78, 80], weights: [27, 25, 25, 3, 8, 12],
   },
   {
-    name: '托福', topic: 'iBT · 校园与学术讨论',
+    code: 'TOEFL_IBT', name: '托福', topic: 'iBT · 校园与学术讨论',
     target: [85, 82, 80, 55, 80, 78], weights: [30, 25, 22, 3, 10, 10],
   },
   {
-    name: '英语熟练交流', topic: '日常听懂与书面回应',
+    code: 'COMMUNICATION', name: '英语熟练交流', topic: '日常听懂与书面回应',
     target: [85, 65, 62, 65, 72, 65], weights: [38, 12, 12, 13, 15, 10],
   },
 ]

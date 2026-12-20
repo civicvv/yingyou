@@ -72,7 +72,7 @@ async function loadCourses() {
 
     <div class="page-actions">
       <RouterLink class="button button-ghost" to="/assessment">水平测试</RouterLink>
-      <RouterLink class="button button-ghost" to="/personalized">定制练习</RouterLink>
+      <RouterLink class="button button-ghost" to="/goal">重新选择目标</RouterLink>
     </div>
 
     <p v-if="identityLoading || loading" class="notice">正在整理学习记录…</p>

@@ -9,8 +9,8 @@ import ResetPasswordView from '@/features/account/ResetPasswordView.vue'
 import VerifyEmailView from '@/features/account/VerifyEmailView.vue'
 import CourseDetailView from '@/features/catalog/CourseDetailView.vue'
 import CoursesView from '@/features/catalog/CoursesView.vue'
+import GoalSelectView from '@/features/goal/GoalSelectView.vue'
 import OverviewView from '@/features/progress/OverviewView.vue'
-import PersonalizedView from '@/features/personalization/PersonalizedView.vue'
 import PracticeResultView from '@/features/practice/PracticeResultView.vue'
 import PracticeView from '@/features/practice/PracticeView.vue'
 
@@ -32,7 +32,7 @@ export const router = createRouter({
       component: AssessmentResultView,
       props: true,
     },
-    { path: '/personalized', name: 'personalized', component: PersonalizedView },
+    { path: '/goal', name: 'goal-select', component: GoalSelectView },
     { path: '/login', name: 'login', component: LoginView },
     { path: '/register', name: 'register', component: RegisterView },
     { path: '/verify-email', name: 'verify-email', component: VerifyEmailView },
