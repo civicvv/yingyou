@@ -12,7 +12,6 @@ const password = ref('')
 const accepted = ref(false)
 const submitting = ref(false)
 const error = ref<string | null>(null)
-const devToken = ref<string | null>(null)
 const registered = ref(false)
 
 onMounted(() => {
@@ -28,13 +27,12 @@ async function submit() {
   submitting.value = true
   error.value = null
   try {
-    const result = await register({
+    await register({
       email: email.value.trim(),
       password: password.value,
       nickname: nickname.value.trim(),
       termsVersion: TERMS_VERSION,
     })
-    devToken.value = result.devVerificationToken
     registered.value = true
   } catch (cause) {
     error.value = cause instanceof Error ? cause.message : '注册失败'
@@ -49,24 +47,14 @@ async function submit() {
     <header class="page-heading">
       <p class="eyebrow">账号</p>
       <h1>注册</h1>
-      <p class="lede">注册后需要完成邮箱验证才能登录。</p>
+      <p class="lede">注册后即可登录，无需邮箱验证。</p>
     </header>
 
     <template v-if="registered">
       <section class="auth-card">
-        <h2>验证邮件已生成</h2>
-        <p class="auth-note">请打开验证链接完成邮箱确认，然后返回登录。</p>
-        <RouterLink
-          v-if="devToken"
-          class="button"
-          :to="{ name: 'verify-email', query: { token: devToken } }"
-        >
-          本地开发：打开验证链接
-        </RouterLink>
-        <p v-if="devToken" class="dev-note">
-          仅本地环境返回验证令牌，生产环境会通过邮件发送。
-        </p>
-        <RouterLink class="button button-ghost" :to="{ name: 'login' }">去登录</RouterLink>
+        <h2>注册成功</h2>
+        <p class="auth-note">账号已创建，现在可以登录了。</p>
+        <RouterLink class="button" :to="{ name: 'login' }">去登录</RouterLink>
       </section>
     </template>
 

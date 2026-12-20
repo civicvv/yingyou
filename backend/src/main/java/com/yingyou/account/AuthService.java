@@ -81,14 +81,10 @@ public class AuthService {
         UserAccount account = new UserAccount(learnerId, email, request.email().trim(),
                 passwordEncoder.encode(request.password()), request.nickname().trim(),
                 request.termsVersion(), now);
+        account.markEmailVerified(now);
         userAccountRepository.save(account);
 
-        String token = issueToken(learnerId, AccountTokenPurpose.VERIFY_EMAIL, VERIFICATION_TTL, now);
-        String body = "欢迎使用英语整句打字训练。请在 24 小时内打开链接完成邮箱验证：\n"
-                + "/verify-email?token=" + token;
-        sendMail(email, "验证你的邮箱", body, now);
-
-        return new RegisterResponse(learnerId, true, exposeDevTokens ? token : null);
+        return new RegisterResponse(learnerId, false, null);
     }
 
     @Transactional
@@ -137,10 +133,6 @@ public class AuthService {
         if (!passwordEncoder.matches(request.password(), account.getPasswordHash())) {
             throw invalidCredentials();
         }
-        if (!account.isEmailVerified()) {
-            throw new ApiException(HttpStatus.FORBIDDEN, "ACCOUNT_NOT_VERIFIED", "请先完成邮箱验证");
-        }
-
         Learner learner = learnerRepository.findById(account.getLearnerId())
                 .filter(found -> found.getStatus() == LearnerStatus.ACTIVE)
                 .orElseThrow(() -> new ApiException(HttpStatus.FORBIDDEN, "ACCOUNT_INACTIVE", "账号当前不可用"));
