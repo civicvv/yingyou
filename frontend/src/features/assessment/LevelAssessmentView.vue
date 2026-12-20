@@ -2,10 +2,12 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useIdentityStore } from '@/features/account/identity'
 import Icon from '@/shared/Icon.vue'
+import { useCorrectSound } from '@/shared/useCorrectSound'
 import AnswerBurst from './AnswerBurst.vue'
 import { axes, goals, lessons, questions, report, score } from './level'
 
 const identity = useIdentityStore()
+const correctSound = useCorrectSound()
 const goalIndex = ref(0)
 const selection = ref(0)
 const goal = computed(() => goals[goalIndex.value])
@@ -151,6 +153,7 @@ function checkAnswer() {
   record(value)
   feedback.value = value ? 'CORRECT' : 'INCORRECT'
   if (!value) return
+  correctSound.play()
   timer = window.setTimeout(() => {
     leaving.value = true
     timer = window.setTimeout(advance, 160)

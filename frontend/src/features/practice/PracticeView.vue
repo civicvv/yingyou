@@ -5,6 +5,7 @@ import { RouterLink, useRouter } from 'vue-router'
 import { useIdentityStore } from '@/features/account/identity'
 import { ApiError } from '@/shared/api/client'
 import { newRequestId } from '@/shared/api/requestId'
+import { useCorrectSound } from '@/shared/useCorrectSound'
 import {
   checkPrefix,
   fetchPracticeSession,
@@ -17,6 +18,7 @@ const props = defineProps<{ sessionId: string }>()
 
 const router = useRouter()
 const identity = useIdentityStore()
+const correctSound = useCorrectSound()
 const { kind } = storeToRefs(identity)
 
 const session = ref<PracticeSessionView | null>(null)
@@ -445,6 +447,7 @@ async function runCommand(action: PracticeAction, text?: string, wordIndex?: num
   }
 
   submitting.value = true
+  if (action === 'SUBMIT') correctSound.prepare()
   submittingAction.value = action
   notice.value = null
   error.value = null
@@ -467,6 +470,11 @@ async function runCommand(action: PracticeAction, text?: string, wordIndex?: num
     }
 
     applyView(result.session)
+    const graded = result.session.currentItem
+    if (action === 'SUBMIT' && item.status === 'OPEN' && graded?.id === item.id &&
+        (graded.status === 'PASSED_INDEPENDENT' || graded.status === 'PASSED_ASSISTED')) {
+      correctSound.play()
+    }
 
     if (result.session.status === 'COMPLETED') {
       await router.push({ name: 'practice-result', params: { sessionId: props.sessionId } })

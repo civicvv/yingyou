@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import AnswerBurst from './AnswerBurst.vue'
 import Icon from '@/shared/Icon.vue'
+import { useCorrectSound } from '@/shared/useCorrectSound'
 import { useRouter } from 'vue-router'
 import { useIdentityStore } from '@/features/account/identity'
 import { newRequestId } from '@/shared/api/requestId'
@@ -16,6 +17,7 @@ import {
 
 const STORAGE_KEY = 'yingyou.assessment.session'
 const identity = useIdentityStore()
+const correctSound = useCorrectSound()
 const router = useRouter()
 const session = ref<AssessmentSession | null>(null)
 const loading = ref(true)
@@ -72,6 +74,7 @@ onMounted(async () => {
 async function answer(optionId?: string) {
   const current = session.value
   if (!current?.currentItem || submitting.value) return
+  if (optionId) correctSound.prepare()
   selected.value = optionId ?? ''
   error.value = null
   try {
@@ -84,6 +87,7 @@ async function answer(optionId?: string) {
     })
     if (disposed) return
     feedback.value = next.feedback
+    if (next.feedback === 'CORRECT') correctSound.play()
     timer = window.setTimeout(() => {
       leaving.value = true
       timer = window.setTimeout(() => advance(next), 160)
