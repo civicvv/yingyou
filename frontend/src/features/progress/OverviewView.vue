@@ -65,8 +65,8 @@ async function loadCourses() {
 <template>
   <section class="page overview-page">
     <header class="page-heading">
-      <p class="eyebrow">学习概览</p>
-      <h1>我的课程</h1>
+      <p class="eyebrow">练习基地</p>
+      <h1>继续练习</h1>
       <p class="lede">按最近练习排序，继续未完成课节或回看上次结果。</p>
     </header>
 

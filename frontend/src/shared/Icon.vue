@@ -1,5 +1,20 @@
 <script setup lang="ts">
-defineProps<{ name: 'book' | 'chart' | 'quiz' | 'target' | 'arrow' | 'check' | 'close' | 'layers' }>()
+defineProps<{
+  name:
+    | 'book'
+    | 'chart'
+    | 'quiz'
+    | 'target'
+    | 'arrow'
+    | 'check'
+    | 'close'
+    | 'layers'
+    | 'home'
+    | 'practice'
+    | 'quest'
+    | 'shop'
+    | 'profile'
+}>()
 </script>
 
 <template>
@@ -21,5 +36,16 @@ defineProps<{ name: 'book' | 'chart' | 'quiz' | 'target' | 'arrow' | 'check' | '
     <path v-else-if="name === 'check'" d="m5 12 5 5L20 7" stroke-width="3"/>
     <path v-else-if="name === 'close'" d="m5 5 14 14M5 19 19 5" stroke-width="3"/>
     <path v-else-if="name === 'layers'" d="m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/>
+    <path v-else-if="name === 'home'" d="M3 11.5 12 4l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>
+    <path v-else-if="name === 'practice'" d="M6 9v6M3.5 10.5v3M18 9v6m2.5-4.5v3M6 12h12"/>
+    <path v-else-if="name === 'quest'" d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1z"/>
+    <g v-else-if="name === 'shop'">
+      <path d="M4 9h16l-1.2 11H5.2L4 9Z"/>
+      <path d="M9 9a3 3 0 0 1 6 0"/>
+    </g>
+    <g v-else-if="name === 'profile'">
+      <circle cx="12" cy="8" r="4"/>
+      <path d="M4.5 21a7.5 7.5 0 0 1 15 0"/>
+    </g>
   </svg>
 </template>

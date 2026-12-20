@@ -57,8 +57,8 @@ function shortId(id: string | null) {
 <template>
   <section class="page auth-page">
     <header class="page-heading">
-      <p class="eyebrow">账号</p>
-      <h1>我的资料</h1>
+      <p class="eyebrow">个人档案</p>
+      <h1>个人档案</h1>
     </header>
 
     <p v-if="loading" class="notice">正在读取身份…</p>
@@ -87,7 +87,7 @@ function shortId(id: string | null) {
           {{ saving ? '正在保存…' : '保存昵称' }}
         </button>
         <button type="button" class="button button-ghost" @click="signOut">退出登录</button>
-        <RouterLink class="button button-quiet" :to="{ name: 'overview' }">学习概览</RouterLink>
+        <RouterLink class="button button-quiet" :to="{ name: 'overview' }">练习基地</RouterLink>
       </div>
     </section>
 

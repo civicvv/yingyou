@@ -13,6 +13,8 @@ import GoalSelectView from '@/features/goal/GoalSelectView.vue'
 import OverviewView from '@/features/progress/OverviewView.vue'
 import PracticeResultView from '@/features/practice/PracticeResultView.vue'
 import PracticeView from '@/features/practice/PracticeView.vue'
+import QuestsView from '@/features/quests/QuestsView.vue'
+import ShopView from '@/features/shop/ShopView.vue'
 
 export const router = createRouter({
   history: createWebHistory(),
@@ -20,6 +22,8 @@ export const router = createRouter({
     { path: '/', redirect: '/courses' },
     { path: '/courses', name: 'courses', component: CoursesView },
     { path: '/overview', name: 'overview', component: OverviewView },
+    { path: '/quests', name: 'quests', component: QuestsView },
+    { path: '/shop', name: 'shop', component: ShopView },
     {
       path: '/assessment',
       name: 'assessment',
