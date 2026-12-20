@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>英游 · 水平测试与今日课程 | 交互原型</title>
+<style>
+:root{color-scheme:light dark}
+body{margin:0 auto;max-width:1040px;padding:clamp(0px,2vw,24px);background:light-dark(#edf5fc,#0b1727)}
+</style>
+</head>
+<body>
+<div id="yy-level" lang="zh-CN">
+<style>
+#yy-level{--paper:light-dark(#fff,#16263c);--bg:light-dark(#f4f9ff,#0f1c2c);--ink:light-dark(#18375b,#e7f2ff);--mute:light-dark(#546f8a,#adc2da);--line:light-dark(#dae7f3,#324761);--blue:light-dark(#086bc9,#63b7ff);--tint:light-dark(#e6f4ff,#1c3b5b);--target:light-dark(#9073d3,#b69df7);--gain:light-dark(#067e69,#56dabc);--soft:light-dark(#e7f8f3,#193f3a);color:var(--ink);background:var(--bg);font:14px/1.55 "Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums;container-type:inline-size;overflow-wrap:anywhere;border-radius:18px}
+#yy-level *{box-sizing:border-box}
+#yy-level :is(h1,h2,p){margin:0;color:inherit;line-height:1.55}
+#yy-level h1{font-size:23px;font-weight:750;letter-spacing:.01em}
+#yy-level h2{font-size:17px;font-weight:700}
+#yy-level small,#yy-level .sub{font-size:12.5px;color:var(--mute)}
+#yy-level :is(button,select,textarea){font:inherit;color:inherit;background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:9px 14px;min-height:42px;max-width:100%;touch-action:manipulation}
+#yy-level button{cursor:pointer;font-weight:600;line-height:1.45}
+#yy-level button:hover:not(:disabled){border-color:var(--blue)}
+#yy-level button:disabled{opacity:.46;cursor:default}
+#yy-level .primary{background:#086bc9;color:white;border-color:#086bc9;box-shadow:0 3px #0959a7}
+#yy-level .quiet{padding:7px 10px;background:transparent;border-color:transparent;color:var(--mute)}
+#yy-level [aria-pressed=true]{color:var(--blue);background:var(--tint);border-color:transparent}
+#yy-level .row{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+#yy-level .apart{justify-content:space-between}
+#yy-level .head{padding:12px 22px;background:var(--paper);border-bottom:1px solid var(--line)}
+#yy-level .brand{color:var(--blue);font-size:21px;letter-spacing:1px;gap:5px}
+#yy-level .group{gap:3px}
+#yy-level .shell{padding:20px 24px 22px;display:grid;gap:16px}
+#yy-level .panel{background:var(--paper);border-radius:18px;border:1px solid var(--line);padding:20px}
+#yy-level .grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:22px;align-items:center}
+#yy-level .plot{width:100%;max-width:400px;margin:auto;display:block}
+#yy-level .legend{justify-content:center;gap:18px;font-size:13px}
+#yy-level .legend span:before{content:"";display:inline-block;width:18px;border-top:3px solid var(--blue);vertical-align:middle;margin-right:6px}
+#yy-level .legend span+span:before{border-top:2px dashed var(--target)}
+#yy-level .num{font-size:26px;line-height:1.2;font-weight:750;color:var(--blue)}
+#yy-level .track{display:block;height:8px;background:var(--line);border-radius:20px;position:relative}
+#yy-level .fill{display:block;height:100%;border-radius:20px;background:var(--blue)}
+#yy-level .tick{position:absolute;top:-3px;height:14px;width:3px;border-radius:4px;background:var(--target)}
+#yy-level .tick.first{background:var(--mute);width:2px}
+#yy-level .measure{display:grid;gap:12px;min-width:0}
+#yy-level .measure .track{height:6px}
+#yy-level .measure .tick{height:12px}
+#yy-level .axis{padding:4px 6px 7px;display:grid;width:100%;gap:7px;text-align:left;background:transparent;border:1px solid transparent;border-radius:8px;min-height:46px;font-size:13px}
+#yy-level .cols{display:grid;grid-template-columns:1.35fr 1.2fr 1fr .8fr;align-items:center;text-align:right}
+#yy-level .cols span:first-child{text-align:left}
+#yy-level .gain{color:var(--gain)}
+#yy-level .call{background:var(--tint);padding:14px 16px;border-radius:13px}
+#yy-level .choices{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+#yy-level .choices button{display:grid;gap:7px;text-align:left;padding:16px}
+#yy-level .choices [aria-pressed=true],#yy-level .chip[aria-pressed=true]{border-color:var(--blue)}
+#yy-level .course{display:grid;grid-template-columns:38px 1fr auto;gap:14px;align-items:center;padding:16px 0;border-bottom:1px solid var(--line)}
+#yy-level .course:last-child{border-bottom:0;padding-bottom:0}
+#yy-level .step{border-radius:50%;display:grid;place-items:center;color:var(--blue);background:var(--tint);height:36px;width:36px;font-weight:bold}
+#yy-level .question{display:grid;gap:22px;max-width:680px;width:100%;margin:0 auto;padding:12px 0}
+#yy-level .stem{font-size:18px;line-height:1.7}
+#yy-level .tray{border-bottom:2px solid var(--line);padding:8px 0;min-height:64px}
+#yy-level .chip{box-shadow:0 3px var(--line);min-height:44px}
+#yy-level textarea{display:block;width:100%;min-height:115px;resize:vertical;font-size:16px}
+#yy-level .ok{background:var(--soft);color:var(--gain)}
+#yy-level .note{font-weight:500;color:var(--mute);font-size:12px}
+@container (max-width:740px){#yy-level .grid{grid-template-columns:1fr;gap:14px}#yy-level .choices{grid-template-columns:repeat(2,minmax(0,1fr))}#yy-level .shell{padding:14px}#yy-level .head{padding:10px 12px}#yy-level .panel{padding:14px}#yy-level .plot{max-width:340px}}
+@container (max-width:480px){#yy-level .head{justify-content:center}#yy-level .shell{padding:10px;gap:12px}#yy-level .panel{padding:12px}#yy-level .choices{grid-template-columns:1fr}#yy-level .course{grid-template-columns:32px 1fr;gap:10px}#yy-level .course button{grid-column:2;justify-self:start}#yy-level .row{gap:7px}#yy-level .group{gap:0}#yy-level .quiet{padding:8px}#yy-level h1{font-size:20px}#yy-level .cols{font-size:12px}#yy-level .call{padding:12px}}
+@media(pointer:coarse){#yy-level :is(button,select){min-height:44px}#yy-level select{font-size:16px}}
+</style>
+<div class="head row apart"><strong class="row brand"><svg width="38" height="40" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 230">
+  <ellipse cx="110" cy="213" rx="92" ry="12" fill="#1977ca" opacity=".16"/>
+  <g fill="#ffa425">
+    <ellipse cx="68" cy="204" rx="34" ry="14" transform="rotate(-10 68 204)"/>
+    <ellipse cx="152" cy="204" rx="34" ry="14" transform="rotate(10 152 204)"/>
+  </g>
+  <path d="M36 92C36 35 66 20 110 20s74 15 74 72c0 26 15 45 8 75-6 29-34 41-82 41s-76-12-82-41c-7-30 8-49 8-75" fill="#146ce0"/>
+  <path d="M38 105C22 53 59 16 110 16s88 37 72 89" fill="none" stroke="#174bab" stroke-width="14"/>
+  <path d="M37 79C38 37 69 12 110 12s72 25 73 67" fill="none" stroke="#41dcd6" stroke-width="9"/>
+  <path d="M35 96C30 47 63 24 95 24 77 3 93-3 109 19c1-23 35-20 18 6 36 0 64 31 58 71v30H35Z" fill="#1689fa"/>
+  <path d="M110 61C80 30 46 56 47 96c0 32 34 46 63 46s63-14 63-46c1-40-33-66-63-35" fill="white"/>
+  <g id="yy-side">
+    <rect x="14" y="77" width="32" height="47" rx="14" fill="#1647a0"/>
+    <rect x="9" y="76" width="28" height="45" rx="13" fill="#12b8bc"/>
+    <rect x="9" y="75" width="24" height="39" rx="11" fill="#3be4d1"/>
+    <path d="M17 86v10" stroke="#a2fff2" stroke-width="5" stroke-linecap="round"/>
+    <ellipse cx="79" cy="85" rx="12.5" ry="17.5" fill="#123768"/>
+    <circle cx="83" cy="78" r="4.8" fill="white"/>
+    <ellipse cx="66" cy="107" rx="11" ry="5" fill="#ffb0aa"/>
+  </g>
+  <use href="#yy-side" transform="translate(220) scale(-1 1)"/>
+  <path d="M95 101Q110 84 125 101Q111 127 95 101" fill="#ff9131"/>
+  <path d="M94 102Q110 83 126 102Q110 110 94 102" fill="#ffcd35"/>
+  <path d="M39 133Q68 120 110 139Q152 120 181 133L174 190H46Z" fill="#aab9ff"/>
+  <path d="M47 130Q79 119 110 139Q141 119 173 130L167 186H53Z" fill="white"/>
+  <path d="M110 140Q69 122 33 134l7 61q34-4 70 12 36-16 70-12l7-61q-36-12-77 6" fill="#554ad7"/>
+  <path d="M110 144Q66 126 35 137l6 52q42-2 69 12 27-14 69-12l6-52q-31-11-75 7" fill="#8775ff"/>
+  <path d="M110 144v57" stroke="#6655e8" stroke-width="6"/>
+  <path d="M74 145l4 9 10 3-7 7 1 10-9-6-9 3 3-9-6-9 9 1Z" fill="#ffed79"/>
+  <path d="M128 154l23-5m-23 17 13-3" fill="none" stroke="#c4beff" stroke-width="5" stroke-linecap="round"/>
+  <g id="yy-wing">
+    <path d="M29 127C4 143 7 183 42 183c27 0 26-25 2-32q-17-5-15-24" fill="#1256c3"/>
+    <path d="M29 127C5 143 10 175 42 175c21 0 23-19 2-25q-17-5-15-23" fill="#1689fa"/>
+  </g>
+  <use href="#yy-wing" transform="translate(220) scale(-1 1)"/>
+</svg> 英游</strong><div id="yy-nav" class="row group"></div><span class="note">设计预览 · 示例数据</span></div>
+<div class="shell" id="yy-screen" aria-live="polite"></div>
+</div>
+<script>
+(()=>{
+const root=document.getElementById('yy-level'), screen=root.querySelector('#yy-screen'), nav=root.querySelector('#yy-nav')
+const axes=['听力理解','阅读理解','写作表达','翻译转换','词汇语法','逻辑思辨']
+const goals=[
+ ['大学英语四级',[70,72,64,65,70,60],[25,25,15,15,12,8],'校园通知与日常表达'],
+ ['大学英语六级',[78,82,74,76,80,72],[24,26,15,15,10,10],'讲座、长阅读与观点对照'],
+ ['考研英语',[45,85,78,80,82,82],[0,32,23,15,13,17],'长难句、论证与英译中'],
+ ['雅思',[82,80,82,58,78,80],[27,25,25,3,8,12],'学术类 · 图表与观点论证'],
+ ['托福',[85,82,80,55,80,78],[30,25,22,3,10,10],'iBT · 校园与学术讨论'],
+ ['英语熟练交流',[85,65,62,65,72,65],[38,12,12,13,15,10],'日常听懂与书面回应']
+]
+const base=[40,70,50,60,70,50], round=[80,80,70,80,90,70]
+const skills=['听清更正后的安排','定位同义改写','写出观点与理由','保留时间和否定信息','辨析时间介词','区分相关和因果']
+const tasks=['听对话 → 听写日期 → 新录音检测','读通知 → 找定位句 → 匹配改写','辨结构 → 写短回复 → 自查理由','双向拼句 → 整句翻译','看图填空 → 语境选词','找论点 → 判断证据能否支持结论']
+const sample=[
+ {a:4,title:'看图填空',stem:'She goes to class by ___.',opt:['foot','bike','walk','riding'],key:'1',help:'by bike 表示骑自行车，步行用 on foot。',pic:true},
+ {a:3,title:'看中文，用英文词块拼句',stem:'图书馆周日闭馆。',opt:['on','closes','The library','Sundays.','at'],key:'2103',tile:true,help:'The library closes on Sundays. 具体到星期几用 on。'},
+ {a:3,title:'看英文，用中文词块拼句',stem:'The train does not stop here.',opt:['停靠','这趟列车','在这里','不会','已经'],key:'1320',tile:true,help:'这趟列车不会在这里停靠。注意 does not 的否定含义。'},
+ {a:0,title:'听通知，选出最终日期',stem:'活动最终改到了哪一天？',sound:'We planned to meet on Friday. But the event has been moved to Monday, at the same time.',opt:['Wednesday','Friday','Monday'],key:'2',help:'原定 Friday，has been moved to Monday 表示改到了周一。'},
+ {a:1,title:'阅读通知，找到对应信息',stem:'The library café is closed for repairs. The reading room is open as usual.',ask:'Which service is still available?',opt:['Buying coffee','Using the reading room','Ordering lunch'],key:'1',help:'open as usual 表示照常开放，维修的是咖啡馆。'},
+ {a:5,title:'判断证据能支持什么结论',stem:'Students who visited the library more often also scored higher. The study did not track their study hours.',ask:'仅根据这项研究，可以得出什么结论？',opt:['两者有关联','去图书馆一定能提分','学习时间没有影响'],key:'0',help:'研究发现了关联，未排除学习时间等其他因素。'},
+ {a:2,title:'写一封简短回复',stem:'Your study group wants to meet on Friday. Suggest another day and explain why.',ask:'请用英文写出建议与理由。正式测评由量表评阅。',write:true,help:'参考表达：Could we meet on Monday instead? I have a lab session on Friday.'}
+]
+const exercise=[
+ {...sample[3],stem:'这场讲座最终安排在哪一天？',sound:'The talk was originally scheduled for Tuesday. It has now been moved to Thursday, because the hall is being repaired.',opt:['Tuesday','Thursday','Saturday'],key:'1',help:'originally 引出原定的周二，moved to Thursday 才是最终日期。'},
+ {...sample[4],stem:'Admission is free for students who show a valid campus ID.',ask:'What do students need to enter without paying?',opt:['A student card','A paid ticket','A library book'],key:'0',help:'campus ID 和 student card 在这里都指学生证。'},
+ {...sample[6],stem:'Should the library stay open later? Write a short reply with one reason.',help:'参考表达：The library should stay open later because some students have evening classes.'},
+ {...sample[1],stem:'周一没有课。',opt:['on','There are','no classes','Monday.','in'],key:'1203',help:'There are no classes on Monday. 注意不要漏掉 no。'},
+ {a:4,title:'选择合适的时间介词',stem:'The train leaves ___ 8:30 a.m.',opt:['on','at','in'],key:'1',help:'具体时刻前用 at。'},
+ {...sample[5],stem:'Students who eat breakfast regularly tend to arrive earlier. Their travel distances were not recorded.',opt:['两者存在关联','吃早餐会让所有人早到','通勤距离没有影响']}
+]
+const bike='<svg width="116" height="76" viewBox="0 0 116 76" role="img" aria-label="一辆自行车"><g fill="none" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"><g stroke="var(--ink)"><circle cx="24" cy="50" r="19"/><circle cx="92" cy="50" r="19"/><path d="M31 12H46M73 8h14"/></g><path d="M39 13L54 50H24L42 23H79L54 50M74 8L92 50" stroke="var(--blue)"/></g><circle cx="54" cy="50" r="6" fill="#ffa425"/></svg>'
+let goal=0,week=1,page='report',focus=-1,index=0,pick=[],answers=[],draft='',block=-1,feedback=false,done=0,postgrad=0,plays=0,voiceId=0
+const b=(name,act,cl='',extra='')=>'<button type="button" class="cursor-interaction '+cl+'" data-do="'+act+'" '+extra+'>'+name+'</button>'
+const toggle=(name,act,on,cl='quiet')=>b(name,act,cl,'aria-pressed="'+on+'"')
+const track=(p,t=null,f=null)=>'<span class="track" aria-hidden="true"><span class="fill" style="width:'+p+'%"></span>'+(f!==null?'<i class="tick first" style="left:'+f+'%"></i>':'')+(t!==null?'<i class="tick" style="left:'+t+'%"></i>':'')+'</span>'
+function data(){
+ const [name,target,w,topic]=goals[goal],current=base.map((x,i)=>week?Math.round(.8*x+.2*round[i]):x)
+ const priority=current.map((x,i)=>w[i]*Math.max(0,1-x/target[i]))
+ const order=current.map((_,i)=>i).filter(i=>w[i]).sort((i,j)=>priority[j]-priority[i])
+ const coverage=current.reduce((v,x,i)=>v+w[i]*Math.min(1,x/target[i]),0)
+ const warmup=order.slice(0,2).includes(4)?3:4
+ const schedule=[warmup,order[0],order[1],order.slice(2).find(i=>i!==warmup)??order[2]]
+ return {name:name+(goal===2?(postgrad?' · 英语二':' · 英语一'):''),target,w,topic,current,coverage,order,schedule}
+}
+function radar(c,t){
+ const pos=(i,r)=>[190+Math.sin(i*Math.PI/3)*r,154-Math.cos(i*Math.PI/3)*r]
+ const poly=(arr,col,alpha,width,dash='')=>'<polygon points="'+arr.map((v,i)=>pos(i,v*1.19).join(',')).join(' ')+'" fill="'+col+'" fill-opacity="'+alpha+'" stroke="'+col+'" stroke-width="'+width+'" stroke-dasharray="'+dash+'"/>'
+ return '<svg class="plot" viewBox="0 0 380 308" role="img" aria-label="当前能力与目标对比，明细见能力列表">'+
+ [20,40,60,80,100].map(v=>poly(Array(6).fill(v),'var(--line)',0,1)).join('')+
+ axes.map((a,i)=>{const [x,y]=pos(i,119),[u,v]=pos(i,i===0||i===3?140:129);return '<line x1="190" y1="154" x2="'+x+'" y2="'+y+'" stroke="var(--line)"/><text x="'+u+'" y="'+(v+5)+'" font-size="15.5" font-weight="600" text-anchor="'+(!i||i===3?'middle':i<3?'start':'end')+'" fill="var(--ink)">'+a+'</text>'}).join('')+
+ poly(t,'var(--target)',.16,2,'5 4')+poly(c,'var(--blue)',.22,2.8)+
+ c.map((v,i)=>{const [x,y]=pos(i,v*1.19);return '<circle cx="'+x+'" cy="'+y+'" r="4.4" fill="var(--blue)" stroke="var(--paper)" stroke-width="1.6"/>'}).join('')+'</svg>'
+}
+const select=()=>'<select class="cursor-interaction" id="yy-goal" aria-label="预览学习目标">'+goals.map((g,i)=>'<option value="'+i+'" '+(goal===i?'selected':'')+'>'+g[0]+'</option>').join('')+'</select>'
+const budgets=[5,12,8,5]
+function report(d){
+ const {target:t,current:c,order,coverage:p,w}=d,i=focus<0?order[0]:focus
+ return '<div class="row apart"><div><h1>我的能力报告</h1><div class="sub">同一位学习者 · 目标为建议训练值</div></div><div class="row">'+select()+'<div class="row group">'+toggle('初测','week0',!week)+toggle('第 1 周','week1',!!week)+'</div></div></div>'+
+ '<div class="panel grid"><div>'+radar(c,t)+'<div class="row legend"><span>'+(week?'当前能力':'初测能力')+'</span><span>目标水平</span></div></div>'+
+ '<div class="measure"><div class="row apart"><strong>目标覆盖度　<span class="num">'+p.toFixed(1)+'%</span></strong><span class="sub">还差 '+(100-p).toFixed(1)+'%</span></div>'+track(p)+
+ '<div><div class="cols sub" style="padding:4px 7px"><span>能力</span><span>当前 / 目标</span><span>较初测</span><span>还差</span></div>'+
+ axes.map((a,j)=>toggle('<span class="cols"><span>'+a+'</span><span>'+c[j]+' / '+t[j]+'</span><span class="gain">'+(week?'+'+(c[j]-base[j]):'—')+'</span><span>'+(!w[j]?'拓展':c[j]>=t[j]?'已达':(t[j]-c[j])+' 点')+'</span></span>'+track(c[j],t[j],week?base[j]:null),'axis'+j,i===j,'axis')).join('')+'</div></div></div>'+
+ '<div class="panel row apart"><div><h2>'+(i===order[0]?'优先练习':'专项练习')+' · '+skills[i]+'</h2><p class="sub">'+axes[i]+' '+(week?base[i]+' → '+c[i]:'初测 '+base[i])+'　'+tasks[i]+'</p></div>'+b('查看 30 分钟计划 →','plan','primary')+'</div>'+
+ '<div class="note">'+(goal===2?'初试听力仅作拓展，不计入覆盖度。':goal===5?'当前仅评价听懂和书面回应，未评估发音与现场口语。':'示例能力值不折算为考试分数或通过概率。')+'　'+(answers.length?'样题体验与示例报告分开记录。':'')+'</div>'
+}
+function setup(){
+ return '<div><h1>你想达到什么目标？</h1><p class="sub">水平测试 · 完整版 27 题，约 20 分钟。这里可试做 7 道通用样题。</p></div><div class="choices">'+
+ goals.map(([name,,,topic],i)=>toggle('<strong>'+(goal===i?'✓ ':'')+name+'</strong><small>'+topic+'</small>','goal'+i,goal===i,'')).join('')+'</div>'+
+ (goal===2?'<div class="row">'+toggle('英语一','pg0',!postgrad)+toggle('英语二','pg1',!!postgrad)+'</div>':'')+
+ '<div class="row apart"><small>听力需要声音，样题使用设备英文朗读。</small>'+b('开始试做 →','start','primary')+'</div>'
+}
+function plan(d){
+ const {name,schedule:s,current:c,target:t}=d
+ const minutes=budgets.reduce((sum,v,j)=>sum+((done>>j)&1)*v,0)
+ return '<div class="row apart"><div><h1>今日课程 · '+name+'</h1><div class="sub">'+d.topic+'　·　按当前差距编排</div></div>'+b('查看能力报告','report','quiet')+'</div>'+
+ '<div class="panel"><div class="row apart" style="margin-bottom:10px"><strong>'+(minutes===30?'今日课程已完成':'计划完成量')+'</strong><span>'+minutes+' / 30 分钟</span></div>'+track(minutes/30*100)+
+ s.map((a,j)=>{const completed=done&(1<<j)
+ return '<div class="course"><span class="step '+(completed?'ok':'')+'">'+(completed?'✓':'0'+(j+1))+'</span><div><strong>'+['热身','主课','副课','轮换'][j]+' · '+skills[a]+'　'+budgets[j]+' 分钟</strong><p class="sub">'+tasks[a]+'</p></div>'+b(completed?'再练一次':'试做一题','train'+j,(!completed&&j===1)?'primary':'')+'</div>'}).join('')+'</div>'+
+ '<div class="call"><strong>为什么先练'+axes[s[1]]+'？</strong><p>当前 '+c[s[1]]+'，目标 '+t[s[1]]+'，还差 '+(t[s[1]]-c[s[1]])+' 点。结合目标权重，这一项最优先，分配 12 分钟。</p></div>'+
+ '<div class="note">演示时每课用一道题代表全课。完成量按课程预算折算，独立检测满一组才更新能力。</div>'
+}
+function question(d){
+ const train=block>=0,q=train?exercise[d.schedule[block]]:sample[index],has=q.write?!!draft.trim():pick.length>0
+ const disabled=feedback?'disabled':''
+ const body=q.write?'<textarea id="yy-write" aria-label="英文回答" placeholder="Write your reply here…" '+disabled+'></textarea>':
+ (q.tile?'<div class="row tray">'+(pick.length?pick.map((v,k)=>b(q.opt[v],'remove'+k,'chip',disabled)).join(''):'<small>依次点击词块组成句子，点已选词可退回</small>')+'</div>':'')+
+ '<div class="row">'+q.opt.map((x,k)=>b(x,'pick'+k,'chip',disabled+(q.tile&&pick.includes(k)?' disabled':'')+' aria-pressed="'+(!q.tile&&pick.includes(k))+'"')).join('')+'</div>'
+ const correct=q.key===pick.join('')
+ return '<div class="row apart"><strong>'+d.name+' · '+(train?axes[q.a]+'专项':'水平测试')+'</strong><small>'+(train?'当前 '+d.current[q.a]+' / 目标 '+d.target[q.a]+'　·　覆盖度 '+d.coverage.toFixed(1)+'%':'样题 '+(index+1)+' / '+sample.length)+'</small></div>'+track(train?100*Math.min(1,d.current[q.a]/d.target[q.a]):index/sample.length*100)+
+ '<div class="panel"><div class="question"><h1>'+q.title+'</h1>'+(q.pic?bike:'')+
+ (q.sound?'<div class="row">'+b('▶　播放录音','play','',!train&&plays>=2?'disabled':'')+'<small id="yy-status" role="status">'+(train?'可重复播放':'还可播放 '+(2-plays)+' 次')+'</small></div>':'')+
+ '<div class="stem">'+q.stem+'</div>'+(q.ask?'<p>'+q.ask+'</p>':'')+body+
+ (feedback?'<div class="call '+(correct?'ok':'')+'"><strong>'+(q.write?'已提交 · 等待评阅':correct?'答对了':'再看一次')+'</strong><p>'+q.help+'</p><small>完成练习已计入计划。本题不改变独立检测成绩。</small></div>'+b('返回今日课程 →','plan','primary'):
+ '<div class="row apart">'+b(train?'返回课程':q.sound?'稍后补听':'这题不会',train?'plan':'skip','quiet')+b(train?'检查':answers.length===sample.length?'提交补听':index===sample.length-1?'完成试做':'提交并继续 →','submit','primary',has?'':'disabled')+'</div>')+'</div></div>'
+}
+function summary(){
+ return '<h1>样题体验完成</h1><div class="panel"><h2>客观题答对 '+answers.filter(x=>x===1).length+' / '+answers.filter(x=>x>=0).length+'</h2>'+
+ sample.map((q,j)=>'<div class="course"><span class="step">'+['待','×','✓'][answers[j]+1]+'</span><div><strong>'+q.title+'</strong><p class="sub">'+(q.sound&&answers[j]===-1?'补答后再查看解析':q.help)+'</p></div>'+(q.sound&&answers[j]===-1?b('补听','retry'):'<small>'+(q.write?'未评分':answers[j]?'正确':'未答对')+'</small>')+'</div>').join('')+'</div><div class="row apart"><small>7 道样题仅供体验，下一页展示完整测评的模拟数据。</small>'+b('查看示例报告 →','example','primary')+'</div>'
+}
+function render(){
+ const d=data()
+ nav.innerHTML=toggle('水平测试','setup',['setup','summary','quiz'].includes(page))+toggle('能力报告','report',page==='report')+toggle('今日课程','plan',page==='plan'||page==='lesson')
+ screen.innerHTML=page==='report'?report(d):page==='setup'?setup():page==='plan'?plan(d):page==='summary'?summary():question(d)
+ const input=root.querySelector('#yy-write')
+ if(input)input.value=draft
+}
+function resetQ(){pick=[];draft='';feedback=false;plays=0}
+function setGoal(i){if(goal!==i){goal=i;focus=-1;done=0;answers=[]}}
+function stop(){
+ voiceId++
+ if(root.querySelector('#yy-status')&&window.speechSynthesis)window.speechSynthesis.cancel()
+}
+function play(){
+ const btn=root.querySelector('[data-do="play"]'),info=root.querySelector('#yy-status')
+ const q=block<0?sample[index]:exercise[data().schedule[block]]
+ if(!q.sound||block<0&&plays>=2)return
+ const token=++voiceId
+ function error(){if(token!==voiceId)return;info.textContent='朗读不可用，请换设备或稍后补听';btn.disabled=false}
+ try{
+ const synth=window.speechSynthesis,u=new SpeechSynthesisUtterance(q.sound)
+ u.lang='en-US';u.rate=.9
+ u.onend=()=>{if(token!==voiceId)return;plays++;btn.disabled=block<0&&plays>=2;info.textContent=block<0?'还可播放 '+(2-plays)+' 次':'播放完成'}
+ u.onerror=error;btn.disabled=true;info.textContent='正在播放…';synth.speak(u)
+ }catch{error()}
+}
+function save(){
+ window.openai?.setWidgetState?.({modelContent:{goal:goals[goal][0],week},privateContent:{goal,week,focus,postgrad,done,page:page==='plan'||page==='setup'?page:'report'}})?.catch(()=>{})
+}
+function restore(s){
+ const v=s?.privateContent
+ if(v&&Number.isInteger(v.goal)&&goals[v.goal]){
+ goal=v.goal;week=v.week===0?0:1;focus=Number.isInteger(v.focus)&&axes[v.focus]?v.focus:-1
+ postgrad=v.postgrad===1?1:0;done=Number.isInteger(v.done)?v.done&15:0;page=['plan','setup'].includes(v.page)?v.page:'report'
+ }
+ render()
+}
+root.addEventListener('change',e=>{if(e.target.id==='yy-goal'){setGoal(Number(e.target.value));render();save()}})
+root.addEventListener('input',e=>{if(e.target.id==='yy-write'){draft=e.target.value;const submit=root.querySelector('[data-do="submit"]');if(submit)submit.disabled=!draft.trim()}})
+root.addEventListener('click',e=>{
+ const a=e.target.closest('button')?.dataset.do
+ if(!a)return
+ const n=Number(a.slice(-1))
+ if(a==='play'){play();return}
+ if(a.startsWith('pick')||a.startsWith('remove')){
+ const q=block<0?sample[index]:exercise[data().schedule[block]]
+ if(a.startsWith('remove'))pick.splice(n,1)
+ else if(q.tile){if(!pick.includes(n))pick.push(n)}else pick=[n]
+ if(q.sound){
+ root.querySelectorAll('[data-do^="pick"]').forEach((btn,k)=>btn.setAttribute('aria-pressed',String(k===n)))
+ root.querySelector('[data-do="submit"]').disabled=false
+ }else render()
+ return
+ }
+ stop()
+ if(['setup','plan','report'].includes(a)){page=a;block=-1;resetQ()}
+ else if(a.startsWith('week')){if(n!==week){week=n;done=0;focus=-1}}
+ else if(a.startsWith('axis'))focus=n
+ else if(a.startsWith('goal'))setGoal(n)
+ else if(a.startsWith('pg')){postgrad=n;done=0}
+ else if(a==='retry'){page='quiz';block=-1;index=sample.findIndex(q=>q.sound);resetQ()}
+ else if(a==='start'){page='quiz';block=-1;index=0;answers=[];resetQ()}
+ else if(a.startsWith('train')){page='lesson';block=n;resetQ()}
+ else if(a==='submit'||a==='skip'){
+ if(block>=0){feedback=true;done|=1<<block}
+ else {
+  const q=sample[index]
+  answers[index]=q.write||(q.sound&&a==='skip')?-1:Number(q.key===pick.join(''))
+  index++;resetQ()
+  if(answers.length===sample.length)page='summary'
+ }
+ }
+ else if(a==='example'){page='report';focus=-1;week=0;done=0}
+ render();save()
+})
+window.addEventListener('openai:set_globals',e=>{if(e.detail?.globals?.widgetState)restore(e.detail.globals.widgetState)})
+restore(window.openai?.widgetState)
+})()
+</script>
+</body>
+</html>
