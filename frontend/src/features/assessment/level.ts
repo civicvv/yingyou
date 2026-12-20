@@ -92,10 +92,10 @@ export function report(goal: typeof goals[number], results: (number | null)[]) {
   const scores = axes.map((_, axis) => {
     const group = questions.flatMap((q, i) => q.axis === axis ? [results[i]] : [])
     if (group.some(value => value == null)) return null
-    return Math.round(100 * group.reduce<number>((sum, value) => sum + (value ?? 0), 0) / group.length)
+    return Math.round(10000 * group.reduce<number>((sum, value) => sum + (value ?? 0), 0) / group.length)
   })
   const priorities = goal.weights.map((weight, axis) => ({
-    axis, gap: weight * Math.max(0, 1 - (scores[axis] ?? 0) / goal.target[axis]),
+    axis, gap: weight * Math.max(0, 1 - (scores[axis] ?? 0) / (goal.target[axis] * 100)),
   })).filter(item => goal.weights[item.axis] > 0)
   const coverage = priorities.some(item => scores[item.axis] === null) ? null :
     Math.round(100 - priorities.reduce((sum, item) => sum + item.gap, 0))

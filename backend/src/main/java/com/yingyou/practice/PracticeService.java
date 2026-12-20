@@ -41,6 +41,8 @@ public class PracticeService {
     private final LessonVersionItemRepository lessonVersionItemRepository;
     private final SentenceContentRepository contentRepository;
     private final GradingService gradingService;
+    private final ClozeService clozeService;
+    private final RewardService rewardService;
     private final PrefixCheckThrottle prefixCheckThrottle;
     private final ProgressService progressService;
     private final JdbcClient jdbcClient;
@@ -57,6 +59,8 @@ public class PracticeService {
                            LessonVersionItemRepository lessonVersionItemRepository,
                            SentenceContentRepository contentRepository,
                            GradingService gradingService,
+                           ClozeService clozeService,
+                           RewardService rewardService,
                            PrefixCheckThrottle prefixCheckThrottle,
                            ProgressService progressService,
                            JdbcClient jdbcClient,
@@ -72,6 +76,8 @@ public class PracticeService {
         this.lessonVersionItemRepository = lessonVersionItemRepository;
         this.contentRepository = contentRepository;
         this.gradingService = gradingService;
+        this.clozeService = clozeService;
+        this.rewardService = rewardService;
         this.prefixCheckThrottle = prefixCheckThrottle;
         this.progressService = progressService;
         this.jdbcClient = jdbcClient;
@@ -180,6 +186,41 @@ public class PracticeService {
                 prefix.matchedCount(), prefix.firstMismatchIndex());
     }
 
+    @Transactional(readOnly = true)
+    public WordCheckResponse wordCheck(UUID learnerId, UUID sessionId, WordCheckRequest request) {
+        PracticeSession session = requireOwnedSession(learnerId, sessionId);
+        if (session.getStatus() != PracticeSessionStatus.OPEN) {
+            throw session.getStatus() == PracticeSessionStatus.ABANDONED
+                    ? conflict("SESSION_ABANDONED", "练习会话已结束")
+                    : conflict("SESSION_COMPLETED", "练习会话已完成");
+        }
+        if (request.revision() != session.getRevision()) {
+            throw conflict("REVISION_CONFLICT", "进度已更新，请重新读取会话");
+        }
+        PracticeItem item = currentItem(session);
+        if (!item.getId().equals(request.itemId())) {
+            throw conflict("ITEM_MISMATCH", "当前题目已变化，请重新读取会话");
+        }
+        if (item.isTerminated()) {
+            throw conflict("ITEM_TERMINATED", "本题已结束");
+        }
+        if (!prefixCheckThrottle.allow(sessionId)) {
+            throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "RATE_LIMITED", "预检请求过于频繁，请稍后再试");
+        }
+
+        SentenceContentRepository.SentenceContent content = content(item.getSentenceVersionId());
+        ClozeService.Cloze cloze = clozeService.build(content);
+        int wordIndex = request.wordIndex();
+        if (wordIndex < 0 || wordIndex >= cloze.blankWords().size()) {
+            throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "INVALID_WORD_INDEX",
+                    "空白单词位置超出题目范围");
+        }
+        ClozeService.ClozeBlankWord expected = cloze.blankWords().get(wordIndex);
+        String typed = request.text() == null ? "" : gradingService.normalize(request.text());
+        boolean correct = !typed.isEmpty() && typed.equals(expected.answer());
+        return new WordCheckResponse(session.getRevision(), item.getId(), wordIndex, correct);
+    }
+
     @Transactional
     public PracticeCommandResponse command(UUID learnerId, UUID sessionId, PracticeCommandRequest request) {
         PracticeSession session = sessionRepository.findByIdForUpdate(sessionId)
@@ -248,7 +289,7 @@ public class PracticeService {
         return response;
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public PracticeResultView getResult(UUID learnerId, UUID sessionId) {
         PracticeSession session = requireOwnedSession(learnerId, sessionId);
         if (session.getStatus() != PracticeSessionStatus.COMPLETED) {
@@ -257,6 +298,7 @@ public class PracticeService {
 
         List<PracticeItem> items = itemRepository.findBySessionIdOrderByPositionAsc(sessionId);
         List<PracticeResultItemView> itemViews = new ArrayList<>();
+        List<RewardService.RewardInput> rewardInputs = new ArrayList<>();
         for (PracticeItem item : items) {
             SentenceContentRepository.SentenceContent content = content(item.getSentenceVersionId());
             List<PracticeAttempt> attempts = attemptRepository.findByPracticeItemIdOrderByOrdinalAsc(item.getId());
@@ -271,8 +313,17 @@ public class PracticeService {
                     item.isHintUsed(),
                     item.isAnswerRevealed(),
                     attempts.size(),
-                    firstTryCorrect));
+                    firstTryCorrect,
+                    content.difficulty()));
+            if (item.getStatus() == PracticeItemStatus.PASSED_INDEPENDENT
+                    || item.getStatus() == PracticeItemStatus.PASSED_ASSISTED) {
+                rewardInputs.add(new RewardService.RewardInput(
+                        content.difficulty(), content.primarySkill(), content.grammarTags()));
+            }
         }
+
+        RewardService.PracticeRewardView reward =
+                rewardService.ensureSessionRewards(session.getId(), learnerId, rewardInputs);
 
         int total = session.getTotal();
         int firstTryCorrect = session.getFirstTryCorrectCount() == null ? 0 : session.getFirstTryCorrectCount();
@@ -296,7 +347,8 @@ public class PracticeService {
                 selection == null ? null : selection.vocabBand(),
                 selection == null ? null : selection.baselineDifficulty(),
                 selection == null ? null : selection.nextDifficultySuggestion(),
-                itemViews);
+                itemViews,
+                reward);
     }
 
     private SelectionInfo selectionInfo(UUID sessionId) {
@@ -341,8 +393,9 @@ public class PracticeService {
         }
         validateInput(text);
         SentenceContentRepository.SentenceContent content = content(item.getSentenceVersionId());
+        ClozeService.Cloze cloze = clozeService.build(content);
         GradingService.GradeResult grade = gradingService.grade(
-                text, content.canonicalEn(), content.answerVariants());
+                text, clozeService.blankText(cloze), List.of());
 
         boolean assisted = item.isHintUsed() || item.isAnswerRevealed();
         int ordinal = (int) attemptRepository.countByPracticeItemId(item.getId()) + 1;
@@ -366,9 +419,9 @@ public class PracticeService {
         if (item.isHintUsed()) {
             return;
         }
-        List<String> words = gradingService.displayWords(content(item.getSentenceVersionId()).canonicalEn());
+        ClozeService.Cloze cloze = clozeService.build(content(item.getSentenceVersionId()));
         int index = wordIndex == null ? 0 : wordIndex;
-        if (index < 0 || index >= words.size()) {
+        if (index < 0 || index >= cloze.blankWords().size()) {
             throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "INVALID_WORD_INDEX",
                     "提示词位置超出题目范围");
         }
@@ -423,18 +476,30 @@ public class PracticeService {
             }
         }
         session.complete(independent, assisted, skipped, firstTryCorrect, now);
+
+        List<RewardService.RewardInput> rewardInputs = new ArrayList<>();
+        for (PracticeItem item : items) {
+            if (item.getStatus() != PracticeItemStatus.PASSED_INDEPENDENT
+                    && item.getStatus() != PracticeItemStatus.PASSED_ASSISTED) {
+                continue;
+            }
+            SentenceContentRepository.SentenceContent content = content(item.getSentenceVersionId());
+            rewardInputs.add(new RewardService.RewardInput(
+                    content.difficulty(), content.primarySkill(), content.grammarTags()));
+        }
+        rewardService.ensureSessionRewards(session.getId(), session.getLearnerId(), rewardInputs);
     }
 
     private void validateInput(String text) {
         if (text == null || text.isBlank()) {
-            throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "EMPTY_INPUT", "请输入英文句子");
+            throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "EMPTY_INPUT", "请填写空白处的英文短语");
         }
         if (gradingService.isTooLong(text)) {
             throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "INPUT_TOO_LONG",
                     "输入过长，最多 500 个字符");
         }
         if (gradingService.normalize(text).isEmpty()) {
-            throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "EMPTY_INPUT", "请输入英文句子");
+            throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "EMPTY_INPUT", "请填写空白处的英文短语");
         }
     }
 
@@ -446,12 +511,10 @@ public class PracticeService {
         PracticeFeedbackView feedback = null;
         if (item != null) {
             SentenceContentRepository.SentenceContent content = content(item.getSentenceVersionId());
-            List<String> words = gradingService.displayWords(content.canonicalEn());
-            List<Integer> wordLengths = words.stream()
-                    .map(word -> word.codePointCount(0, word.length()))
-                    .toList();
+            ClozeService.Cloze cloze = clozeService.build(content);
             itemView = new PracticeItemView(item.getId(), content.promptZh(), content.contextZh(),
-                    item.getStatus().name(), item.isHintUsed(), item.isAnswerRevealed(), wordLengths);
+                    item.getStatus().name(), item.isHintUsed(), item.isAnswerRevealed(),
+                    cloze.parts(), cloze.blankWords().size());
             feedback = feedback(session, item, content);
         }
 
@@ -530,9 +593,10 @@ public class PracticeService {
     }
 
     private String hintWord(PracticeItem item, SentenceContentRepository.SentenceContent content) {
-        List<String> words = gradingService.displayWords(content.canonicalEn());
+        ClozeService.Cloze cloze = clozeService.build(content);
+        List<ClozeService.ClozeBlankWord> words = cloze.blankWords();
         int index = item.getHintWordIndex() == null ? 0 : item.getHintWordIndex();
-        return index >= 0 && index < words.size() ? words.get(index) : null;
+        return index >= 0 && index < words.size() ? words.get(index).display() : null;
     }
 
     private CommandAction parseAction(String action) {

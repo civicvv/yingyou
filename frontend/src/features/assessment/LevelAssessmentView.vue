@@ -311,21 +311,22 @@ function polygon(values: number[]) {
           <text v-for="(label, i) in axes" :key="label" :x="point(i, 125)[0]" :y="point(i, 125)[1] + 5"
             :text-anchor="i === 0 || i === 3 ? 'middle' : i < 3 ? 'start' : 'end'" fill="currentColor">{{ label }}</text>
           <polygon :points="polygon(goal.target)" fill="#a689ff" fill-opacity=".2" stroke="#9073d3" stroke-dasharray="5 3" />
-          <polygon v-if="pending < 0" :points="polygon(assessment.scores.map(Number))"
+          <polygon v-if="pending < 0" :points="polygon(assessment.scores.map(value => Number(value) / 100))"
             fill="#108bea" fill-opacity=".28" stroke="#0869c1" stroke-width="2" />
           <template v-for="(value, i) in assessment.scores" :key="i">
-            <circle v-if="value !== null" :cx="point(i, value * 1.1)[0]" :cy="point(i, value * 1.1)[1]" r="4" fill="#0869c1" />
+            <circle v-if="value !== null" :cx="point(i, Number(value) / 100 * 1.1)[0]" :cy="point(i, Number(value) / 100 * 1.1)[1]" r="4" fill="#0869c1" />
           </template>
         </svg>
         <div>
           <h2>目标覆盖度 {{ assessment.coverage === null ? '待补测' : assessment.coverage + '%' }}</h2>
+          <p class="hint">能力分按百分制 ×100 记分（满分 10000），用于记录每次练习后的细小增减。</p>
           <div v-for="(value, i) in assessment.scores" :key="i">
             <div class="row">
               <strong>{{ axes[i] }}</strong>
-              <span>{{ value ?? '待测' }} / {{ goal.target[i] }}</span>
-              <span>{{ !goal.weights[i] ? '拓展' : value === null ? '待补测' : value >= goal.target[i] ? '已达标' : '差 ' + (goal.target[i] - value) + ' 点' }}</span>
+              <span>{{ value ?? '待测' }} / {{ goal.target[i] * 100 }}</span>
+              <span>{{ !goal.weights[i] ? '拓展' : value === null ? '待补测' : value >= goal.target[i] * 100 ? '已达标' : '差 ' + (goal.target[i] * 100 - value) + ' 分' }}</span>
             </div>
-            <progress v-if="value !== null" :aria-label="axes[i]" :value="value" max="100" />
+            <progress v-if="value !== null" :aria-label="axes[i]" :value="value" max="10000" />
           </div>
         </div>
       </div>

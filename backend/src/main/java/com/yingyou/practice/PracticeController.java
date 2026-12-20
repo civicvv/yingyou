@@ -45,6 +45,13 @@ public class PracticeController {
         return practiceService.prefixCheck(learnerId(session), sessionId, request);
     }
 
+    @PostMapping("/{sessionId}/word-check")
+    public WordCheckResponse wordCheck(@PathVariable UUID sessionId,
+                                       @Valid @RequestBody WordCheckRequest request,
+                                       HttpSession session) {
+        return practiceService.wordCheck(learnerId(session), sessionId, request);
+    }
+
     @PostMapping("/{sessionId}/commands")
     public PracticeCommandResponse command(@PathVariable UUID sessionId,
                                             @Valid @RequestBody PracticeCommandRequest request,

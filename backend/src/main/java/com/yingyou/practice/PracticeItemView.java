@@ -10,6 +10,7 @@ public record PracticeItemView(
         String status,
         boolean hintUsed,
         boolean answerRevealed,
-        List<Integer> wordLengths
+        List<ClozeService.ClozePart> cloze,
+        int blankWordCount
 ) {
 }

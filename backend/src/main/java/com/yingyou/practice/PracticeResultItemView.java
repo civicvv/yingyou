@@ -8,6 +8,7 @@ public record PracticeResultItemView(
         boolean hintUsed,
         boolean answerRevealed,
         int attemptCount,
-        boolean firstTryCorrect
+        boolean firstTryCorrect,
+        String difficulty
 ) {
 }

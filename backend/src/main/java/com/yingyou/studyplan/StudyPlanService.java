@@ -3,6 +3,7 @@ package com.yingyou.studyplan;
 import com.yingyou.account.LearnerRepository;
 import com.yingyou.practice.PracticeService;
 import com.yingyou.practice.PracticeSessionView;
+import com.yingyou.practice.RewardService;
 import com.yingyou.shared.web.ApiException;
 import com.yingyou.studyplan.StudyPlanViews.AnswerResult;
 import com.yingyou.studyplan.StudyPlanViews.AssessmentReportView;
@@ -57,6 +58,7 @@ public class StudyPlanService {
     private static final int SENTENCES_PER_DAY = 6;
     private static final int WORDS_PER_DAY = 5;
     private static final String GENERAL_TRACK = "GENERAL";
+    private static final int SCORE_SCALE = 100;
 
     private static final Map<Integer, Set<String>> AXIS_SKILLS = Map.of(
             0, Set.of("TIME", "NUMBER", "REQUEST", "ADVICE", "PURPOSE", "QUANTIFIER"),
@@ -71,15 +73,18 @@ public class StudyPlanService {
     private final JdbcClient jdbcClient;
     private final LearnerRepository learnerRepository;
     private final PracticeService practiceService;
+    private final RewardService rewardService;
     private final ObjectMapper objectMapper;
 
     public StudyPlanService(JdbcClient jdbcClient,
                             LearnerRepository learnerRepository,
                             PracticeService practiceService,
+                            RewardService rewardService,
                             ObjectMapper objectMapper) {
         this.jdbcClient = jdbcClient;
         this.learnerRepository = learnerRepository;
         this.practiceService = practiceService;
+        this.rewardService = rewardService;
         this.objectMapper = objectMapper;
     }
 
@@ -106,10 +111,10 @@ public class StudyPlanService {
         String level = request == null || request.level() == null
                 ? "" : request.level().trim().toUpperCase(Locale.ROOT);
         int score = switch (level) {
-            case "D1" -> 20;
-            case "D2" -> 50;
-            case "D3" -> 70;
-            case "D4" -> 90;
+            case "D1" -> 20 * SCORE_SCALE;
+            case "D2" -> 50 * SCORE_SCALE;
+            case "D3" -> 70 * SCORE_SCALE;
+            case "D4" -> 90 * SCORE_SCALE;
             default -> throw ApiException.badRequest("INVALID_LEVEL", "不支持的语言水平");
         };
         List<Integer> scores = Collections.nCopies(AXIS_LABELS.length, score);
@@ -146,6 +151,10 @@ public class StudyPlanService {
                 .param("coverage", coverage)
                 .param("now", utc(now))
                 .update();
+
+        // 每次重新测评后，以新的自评/测试得分作为能力基线；金币余额保留。
+        List<Integer> baseline = scores.stream().map(score -> score == null ? 0 : score).toList();
+        rewardService.syncAbilityBaseline(learnerId, baseline);
 
         // 重新测试或重新选择目标后，从今天起替换尚未结束的计划，保留过去的学习记录。
         jdbcClient.sql("""
@@ -230,7 +239,7 @@ public class StudyPlanService {
                 scores[axis] = null;
             } else {
                 long correct = values.stream().filter(Boolean::booleanValue).count();
-                scores[axis] = (int) Math.round(correct * 100.0 / values.size());
+                scores[axis] = (int) Math.round(correct * 100.0 * SCORE_SCALE / values.size());
             }
         }
         return Arrays.asList(scores);
@@ -248,7 +257,7 @@ public class StudyPlanService {
             if (score == null) {
                 return null;
             }
-            gapSum += weights[axis] * Math.max(0, 1 - score / (double) targets[axis]);
+            gapSum += weights[axis] * Math.max(0, 1 - score / (double) (targets[axis] * SCORE_SCALE));
         }
         return (int) Math.round(100 - gapSum);
     }
@@ -275,7 +284,8 @@ public class StudyPlanService {
     private double gap(LevelGoal goal, List<Integer> scores, int axis) {
         Integer score = scores.get(axis);
         int effective = score == null ? 0 : score;
-        return goal.weights()[axis] * Math.max(0, 1 - effective / (double) goal.targets()[axis]);
+        return goal.weights()[axis]
+                * Math.max(0, 1 - effective / (double) (goal.targets()[axis] * SCORE_SCALE));
     }
 
     private List<PriorityView> priorities(LevelGoal goal, List<Integer> scores) {
@@ -283,7 +293,8 @@ public class StudyPlanService {
         List<PriorityView> result = new ArrayList<>();
         for (int axis : ranked) {
             Integer score = scores.get(axis);
-            result.add(new PriorityView(axis, AXIS_LABELS[axis], score, goal.targets()[axis],
+            result.add(new PriorityView(axis, AXIS_LABELS[axis], score,
+                    goal.targets()[axis] * SCORE_SCALE,
                     difficultyForScore(score), gap(goal, scores, axis)));
         }
         return result;
@@ -291,13 +302,13 @@ public class StudyPlanService {
 
     private String difficultyForScore(Integer score) {
         int value = score == null ? 0 : score;
-        if (value < 40) {
+        if (value < 40 * SCORE_SCALE) {
             return "D1";
         }
-        if (value < 65) {
+        if (value < 65 * SCORE_SCALE) {
             return "D2";
         }
-        if (value < 80) {
+        if (value < 80 * SCORE_SCALE) {
             return "D3";
         }
         return "D4";
@@ -499,7 +510,7 @@ public class StudyPlanService {
 
     private List<WordView> pickWords(PlanContext context, Integer vocabScore) {
         int targetBand = vocabScore == null ? 2
-                : Math.max(1, Math.min(6, (int) Math.round(vocabScore / 100.0 * 5) + 1));
+                : Math.max(1, Math.min(6, (int) Math.round(vocabScore / (100.0 * SCORE_SCALE) * 5) + 1));
         List<VocabWord> ordered = new ArrayList<>(context.vocab());
         ordered.sort(Comparator
                 .comparingInt((VocabWord word) -> context.wordUse().getOrDefault(word.word(), 0))
@@ -563,7 +574,7 @@ public class StudyPlanService {
                 assessment.goalCode(),
                 assessment.goalLabel(),
                 assessment.scores(),
-                Arrays.stream(goal.targets()).boxed().toList(),
+                Arrays.stream(goal.targets()).map(target -> target * SCORE_SCALE).boxed().toList(),
                 Arrays.stream(goal.weights()).boxed().toList(),
                 assessment.coverage(),
                 priorities(goal, assessment.scores()),
@@ -609,7 +620,8 @@ public class StudyPlanService {
             List<FocusView> focus = new ArrayList<>();
             for (Integer axis : row.focusAxes()) {
                 Integer score = assessment.scores().get(axis);
-                focus.add(new FocusView(axis, AXIS_LABELS[axis], score, goal.targets()[axis],
+                focus.add(new FocusView(axis, AXIS_LABELS[axis], score,
+                        goal.targets()[axis] * SCORE_SCALE,
                         difficultyForScore(score)));
             }
             List<SentencePreview> sentences = new ArrayList<>();

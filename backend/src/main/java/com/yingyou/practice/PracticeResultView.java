@@ -19,6 +19,7 @@ public record PracticeResultView(
         String vocabBand,
         String baselineDifficulty,
         String nextDifficultySuggestion,
-        List<PracticeResultItemView> items
+        List<PracticeResultItemView> items,
+        RewardService.PracticeRewardView reward
 ) {
 }

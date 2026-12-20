@@ -11,6 +11,19 @@ export interface NextPreview {
   promptZh: string
 }
 
+export interface ClozeWord {
+  length: number
+  trailing: string
+  wordIndex: number
+}
+
+export interface ClozePart {
+  kind: 'TEXT' | 'BLANK'
+  text: string | null
+  blankIndex: number | null
+  words: ClozeWord[]
+}
+
 export interface PracticeItemView {
   id: string
   promptZh: string
@@ -18,7 +31,8 @@ export interface PracticeItemView {
   status: 'OPEN' | 'PASSED_INDEPENDENT' | 'PASSED_ASSISTED' | 'SKIPPED'
   hintUsed: boolean
   answerRevealed: boolean
-  wordLengths: number[]
+  cloze: ClozePart[]
+  blankWordCount: number
 }
 
 export interface PracticeFeedbackView {
@@ -51,11 +65,11 @@ export interface PracticeCommandResponse {
   attemptId: string | null
 }
 
-export interface PrefixCheckResponse {
+export interface WordCheckResponse {
   revision: number
   itemId: string
-  matchedCount: number
-  firstMismatchIndex: number | null
+  wordIndex: number
+  correct: boolean
 }
 
 export interface PracticeResultItem {
@@ -67,6 +81,22 @@ export interface PracticeResultItem {
   answerRevealed: boolean
   attemptCount: number
   firstTryCorrect: boolean
+  difficulty: string
+}
+
+export interface AbilityGrowth {
+  axis: number
+  label: string
+  before: number
+  gain: number
+  after: number
+}
+
+export interface PracticeReward {
+  coinsEarned: number
+  coinBalance: number
+  hasAssessment: boolean
+  abilities: AbilityGrowth[]
 }
 
 export interface PracticeResult {
@@ -86,6 +116,7 @@ export interface PracticeResult {
   baselineDifficulty: string | null
   nextDifficultySuggestion: string | null
   items: PracticeResultItem[]
+  reward: PracticeReward
 }
 
 export type PracticeAction = 'SUBMIT' | 'HINT' | 'REVEAL' | 'SKIP' | 'NEXT'
@@ -98,11 +129,11 @@ export function fetchPracticeSession(sessionId: string) {
   return api.get<PracticeSessionView>(`/practice/sessions/${sessionId}`)
 }
 
-export function checkPrefix(
+export function checkWord(
   sessionId: string,
-  body: { revision: number; itemId: string; text: string },
+  body: { revision: number; itemId: string; wordIndex: number; text: string },
 ) {
-  return api.post<PrefixCheckResponse>(`/practice/sessions/${sessionId}/prefix-check`, body)
+  return api.post<WordCheckResponse>(`/practice/sessions/${sessionId}/word-check`, body)
 }
 
 export function sendCommand(

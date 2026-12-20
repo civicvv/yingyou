@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { storeToRefs } from 'pinia'
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import { useIdentityStore } from '@/features/account/identity'
 import { ApiError } from '@/shared/api/client'
 import { newRequestId } from '@/shared/api/requestId'
 import { useCorrectSound } from '@/shared/useCorrectSound'
 import {
-  checkPrefix,
+  checkWord,
   fetchPracticeSession,
   sendCommand,
   type PracticeAction,
@@ -23,6 +23,7 @@ const { kind } = storeToRefs(identity)
 
 const session = ref<PracticeSessionView | null>(null)
 const slotValues = ref<string[]>([])
+const wordStatuses = ref<Record<number, 'matched' | 'wrong' | undefined>>({})
 const activeSlot = ref(0)
 const slotRefs = ref<Record<number, HTMLInputElement | null>>({})
 const loading = ref(true)
@@ -31,23 +32,25 @@ const submittingAction = ref<PracticeAction | null>(null)
 const error = ref<string | null>(null)
 const notice = ref<string | null>(null)
 const isComposing = ref(false)
-const prefixState = ref<{ matchedCount: number; firstMismatchIndex: number | null } | null>(null)
 const mismatchDismissed = ref(false)
 
 const nextButton = ref<HTMLButtonElement | null>(null)
 
-let prefixTimer: number | undefined
-let prefixSequence = 0
+let wordCheckSequence = 0
+const pendingWordChecks = new Map<number, number>()
 let pendingRetry: { action: PracticeAction; text: string; wordIndex: number | null; requestId: string } | null =
   null
 
 const currentItem = computed(() => session.value?.currentItem ?? null)
+const clozeParts = computed(() => currentItem.value?.cloze ?? [])
+const blankWords = computed(() =>
+  clozeParts.value.flatMap((part) => (part.kind === 'BLANK' ? part.words : [])),
+)
 const feedback = computed(() => session.value?.feedback ?? null)
 const terminated = computed(() => currentItem.value !== null && currentItem.value.status !== 'OPEN')
 const completed = computed(() => session.value?.status === 'COMPLETED')
 const answer = computed(() => slotValues.value.map((value) => value.trim()).join(' ').trim())
 const hasInput = computed(() => answer.value.length > 0)
-const wordLengths = computed(() => currentItem.value?.wordLengths ?? [])
 const progressPercent = computed(() => {
   if (!session.value || session.value.total === 0) {
     return 0
@@ -64,13 +67,6 @@ const activeMismatch = computed(() => {
       type: viewFeedback.differenceType,
     }
   }
-  if (prefixState.value) {
-    return {
-      matched: prefixState.value.matchedCount,
-      index: prefixState.value.firstMismatchIndex,
-      type: null,
-    }
-  }
   return { matched: 0, index: null, type: null }
 })
 
@@ -84,6 +80,15 @@ const detailNote = computed(() => {
   }
   return mismatchLabel(viewFeedback.firstMismatchIndex, viewFeedback.differenceType)
 })
+
+const wrongWordCount = computed(
+  () => Object.values(wordStatuses.value).filter((status) => status === 'wrong').length,
+)
+const allWordsMatched = computed(
+  () =>
+    blankWords.value.length > 0 &&
+    blankWords.value.every((_, index) => wordStatuses.value[index] === 'matched'),
+)
 
 const statusMessage = computed(() => {
   if (!session.value) {
@@ -109,6 +114,12 @@ const statusMessage = computed(() => {
   if (feedback.value?.hint) {
     return `已使用提示：${feedback.value.hint}。本题答对将记为辅助完成。`
   }
+  if (wrongWordCount.value > 0) {
+    return '有单词拼写不对，请修改后再检查。'
+  }
+  if (allWordsMatched.value) {
+    return '单词都拼对了，点击「检查」或按 Enter 提交。'
+  }
   return ''
 })
 
@@ -128,10 +139,6 @@ onMounted(async () => {
     return
   }
   await loadInitial()
-})
-
-onBeforeUnmount(() => {
-  window.clearTimeout(prefixTimer)
 })
 
 watch(
@@ -180,8 +187,10 @@ function applyView(view: PracticeSessionView) {
     if (previousItemId) {
       sessionStorage.removeItem(draftKey(previousItemId))
     }
-    restoreDraft(item.id, item.wordLengths?.length ?? 0)
-    prefixState.value = null
+    restoreDraft(item.id, item.blankWordCount)
+    wordStatuses.value = {}
+    pendingWordChecks.clear()
+    wordCheckSequence += 1
     mismatchDismissed.value = false
     pendingRetry = null
     nextTick(() => {
@@ -209,15 +218,22 @@ function mismatchLabel(index: number | null, type: string | null) {
   }
   const position = index + 1
   if (type === 'MISSING') {
-    return `第 ${position} 个词附近缺少内容`
+    return `第 ${position} 个空词附近缺少内容`
   }
   if (type === 'EXTRA') {
-    return `第 ${position} 个词可能多余`
+    return `第 ${position} 个空词可能多余`
   }
-  return `第 ${position} 个词可能拼错`
+  return `第 ${position} 个空词可能拼错`
 }
 
 function slotState(index: number) {
+  const status = wordStatuses.value[index]
+  if (status === 'matched') {
+    return 'matched'
+  }
+  if (status === 'wrong') {
+    return 'fix'
+  }
   const mismatch = activeMismatch.value
   if (index === mismatch.index) {
     return 'fix'
@@ -231,15 +247,12 @@ function slotState(index: number) {
   if (index < mismatch.matched) {
     return 'matched'
   }
-  if (slotValues.value[index]?.trim()) {
-    return 'matched'
-  }
   return 'pending'
 }
 
 function slotWidth(index: number) {
-  const length = wordLengths.value[index] ?? 6
-  return `${Math.min(Math.max(length + 1, 3), 26)}ch`
+  const length = blankWords.value[index]?.length ?? 4
+  return `${Math.min(Math.max(length + 1.5, 3.5), 26)}ch`
 }
 
 function setSlotRef(index: number, element: unknown) {
@@ -247,7 +260,8 @@ function setSlotRef(index: number, element: unknown) {
 }
 
 function focusSlot(index: number) {
-  const target = Math.max(0, Math.min(index, Math.max(0, wordLengths.value.length - 1)))
+  const total = Math.max(0, blankWords.value.length)
+  const target = Math.max(0, Math.min(index, Math.max(0, total - 1)))
   activeSlot.value = target
   nextTick(() => {
     const element = slotRefs.value[target]
@@ -258,12 +272,11 @@ function focusSlot(index: number) {
 
 function setActiveSlot(index: number) {
   activeSlot.value = index
-  schedulePrefixCheck()
 }
 
 function firstEmptySlot() {
   const index = slotValues.value.findIndex((value) => !value.trim())
-  return index < 0 ? Math.max(0, slotValues.value.length - 1) : index
+  return index < 0 ? 0 : index
 }
 
 function restoreDraft(itemId: string, count: number) {
@@ -289,47 +302,137 @@ function restoreDraft(itemId: string, count: number) {
   activeSlot.value = firstEmptySlot()
 }
 
+function clearWordStatus(index: number) {
+  if (wordStatuses.value[index] === undefined) {
+    return
+  }
+  const next = { ...wordStatuses.value }
+  delete next[index]
+  wordStatuses.value = next
+}
+
+function invalidateWordCheck(index: number) {
+  pendingWordChecks.set(index, ++wordCheckSequence)
+}
+
+function nextSlotIndex(from: number) {
+  const total = blankWords.value.length
+  for (let index = from + 1; index < total; index++) {
+    if (wordStatuses.value[index] !== 'matched') {
+      return index
+    }
+  }
+  for (let index = 0; index < total; index++) {
+    if (index !== from && wordStatuses.value[index] !== 'matched') {
+      return index
+    }
+  }
+  return null
+}
+
+async function verifyWord(index: number, text: string) {
+  const view = session.value
+  const item = currentItem.value
+  const normalized = text.trim()
+  if (!view || !item || item.status !== 'OPEN' || submitting.value || !normalized || isComposing.value) {
+    return
+  }
+  const sequence = ++wordCheckSequence
+  pendingWordChecks.set(index, sequence)
+  try {
+    const result = await checkWord(props.sessionId, {
+      revision: view.revision,
+      itemId: item.id,
+      wordIndex: index,
+      text: normalized,
+    })
+    if (pendingWordChecks.get(index) !== sequence) {
+      return
+    }
+    if (!session.value || session.value.revision !== view.revision || currentItem.value?.id !== item.id) {
+      return
+    }
+    if ((slotValues.value[index] ?? '').trim() !== normalized) {
+      return
+    }
+    const next = { ...wordStatuses.value }
+    next[index] = result.correct ? 'matched' : 'wrong'
+    wordStatuses.value = next
+    if (result.correct) {
+      const nextIndex = nextSlotIndex(index)
+      if (nextIndex !== null) {
+        focusSlot(nextIndex)
+      }
+    }
+  } catch {
+    // 单词预检失败不阻塞输入，提交时仍会整题校验。
+  }
+}
+
 function distributeWords(startIndex: number, text: string) {
   const words = text.trim().split(/\s+/).filter(Boolean)
   if (words.length === 0) {
     slotValues.value[startIndex] = ''
+    clearWordStatus(startIndex)
     focusSlot(startIndex)
     return
   }
+  const nextStatuses = { ...wordStatuses.value }
+  const filled: number[] = []
   let cursor = startIndex
   for (const word of words) {
-    if (cursor >= wordLengths.value.length) {
+    if (cursor >= blankWords.value.length) {
       break
     }
     slotValues.value[cursor] = word
+    delete nextStatuses[cursor]
+    filled.push(cursor)
     cursor += 1
   }
+  wordStatuses.value = nextStatuses
   mismatchDismissed.value = true
-  focusSlot(Math.min(cursor, Math.max(0, wordLengths.value.length - 1)))
-  schedulePrefixCheck()
+  focusSlot(Math.min(cursor, Math.max(0, blankWords.value.length - 1)))
+  for (const filledIndex of filled) {
+    const value = slotValues.value[filledIndex] ?? ''
+    const expectedLength = blankWords.value[filledIndex]?.length ?? 0
+    if (expectedLength > 0 && value.trim().length >= expectedLength) {
+      void verifyWord(filledIndex, value)
+    }
+  }
 }
 
 function onSlotInput(index: number, event: Event) {
   const input = event.target as HTMLInputElement
   const raw = input.value
   activeSlot.value = index
+  mismatchDismissed.value = true
   if (/\s/.test(raw)) {
     distributeWords(index, raw)
     return
   }
-  mismatchDismissed.value = true
-  schedulePrefixCheck()
-}
-
-function onSpace(index: number) {
-  if (!slotValues.value[index]?.trim()) {
-    notice.value = '请先输入这个单词'
+  slotValues.value[index] = raw
+  clearWordStatus(index)
+  const expectedLength = blankWords.value[index]?.length ?? 0
+  if (isComposing.value) {
+    invalidateWordCheck(index)
     return
   }
-  notice.value = null
-  mismatchDismissed.value = true
-  focusSlot(index + 1)
-  schedulePrefixCheck()
+  if (expectedLength > 0 && raw.trim().length >= expectedLength) {
+    void verifyWord(index, raw)
+  } else {
+    invalidateWordCheck(index)
+  }
+}
+
+function onSlotBlur(index: number) {
+  const value = slotValues.value[index] ?? ''
+  if (!value.trim() || wordStatuses.value[index] || isComposing.value) {
+    return
+  }
+  const expectedLength = blankWords.value[index]?.length ?? 0
+  if (expectedLength > 0 && value.trim().length >= expectedLength) {
+    void verifyWord(index, value)
+  }
 }
 
 function onBackspace(index: number, event: KeyboardEvent) {
@@ -350,13 +453,17 @@ function onPaste(index: number, event: ClipboardEvent) {
 
 function onCompositionStart() {
   isComposing.value = true
-  window.clearTimeout(prefixTimer)
+  invalidateWordCheck(activeSlot.value)
 }
 
 function onCompositionEnd(index: number) {
   isComposing.value = false
   activeSlot.value = index
-  schedulePrefixCheck()
+  const value = slotValues.value[index] ?? ''
+  const expectedLength = blankWords.value[index]?.length ?? 0
+  if (expectedLength > 0 && value.trim().length >= expectedLength) {
+    void verifyWord(index, value)
+  }
 }
 
 function onEnter(event: KeyboardEvent) {
@@ -369,54 +476,9 @@ function onEnter(event: KeyboardEvent) {
   void submit()
 }
 
-function completedPrefix() {
-  const completed = slotValues.value
-    .slice(0, activeSlot.value)
-    .map((value) => value.trim())
-    .join(' ')
-    .trim()
-  return completed
-}
-
-function schedulePrefixCheck() {
-  window.clearTimeout(prefixTimer)
-  if (isComposing.value || !session.value || !currentItem.value || terminated.value) {
-    return
-  }
-  const prefix = completedPrefix()
-  if (!prefix) {
-    prefixState.value = null
-    return
-  }
-
-  const itemId = currentItem.value.id
-  const revision = session.value.revision
-  prefixTimer = window.setTimeout(async () => {
-    const sequence = ++prefixSequence
-    try {
-      const result = await checkPrefix(props.sessionId, { revision, itemId, text: prefix })
-      if (sequence !== prefixSequence) {
-        return
-      }
-      if (!session.value || session.value.revision !== revision || currentItem.value?.id !== itemId) {
-        return
-      }
-      if (completedPrefix() !== prefix) {
-        return
-      }
-      prefixState.value = {
-        matchedCount: result.matchedCount,
-        firstMismatchIndex: result.firstMismatchIndex,
-      }
-    } catch {
-      // 预检失败不阻塞整句提交，保留用户输入。
-    }
-  }, 200)
-}
-
 async function submit() {
-  if (!answer.value.trim()) {
-    notice.value = '请先输入英文句子'
+  if (!answer.value.trim() || slotValues.value.some((value) => !value.trim())) {
+    notice.value = '请先填写所有空白处的单词'
     focusSlot(firstEmptySlot())
     return
   }
@@ -451,7 +513,8 @@ async function runCommand(action: PracticeAction, text?: string, wordIndex?: num
   submittingAction.value = action
   notice.value = null
   error.value = null
-  window.clearTimeout(prefixTimer)
+  pendingWordChecks.clear()
+  wordCheckSequence += 1
 
   try {
     const requestId = requestIdFor(action, text, wordIndex)
@@ -467,6 +530,7 @@ async function runCommand(action: PracticeAction, text?: string, wordIndex?: num
 
     if (action === 'SUBMIT' && result.session.currentItem?.status === 'OPEN') {
       mismatchDismissed.value = false
+      wordStatuses.value = {}
     }
 
     applyView(result.session)
@@ -567,42 +631,53 @@ async function reloadLatest(message: string) {
 
       <div class="typing-area">
         <div class="typing-header">
-          <label class="typing-label">写出对应的英文句子</label>
-          <span v-if="wordLengths.length" class="slot-progress">
-            第 {{ activeSlot + 1 }} / {{ wordLengths.length }} 词
+          <label class="typing-label">补全下面句子中空出的英文短语</label>
+          <span v-if="blankWords.length" class="slot-progress">
+            第 {{ Math.min(activeSlot + 1, blankWords.length) }} / {{ blankWords.length }} 词
           </span>
         </div>
 
-        <div class="slot-row">
-          <input
-            v-for="(length, index) in wordLengths"
-            :key="index"
-            :ref="(element) => setSlotRef(index, element)"
-            v-model="slotValues[index]"
-            class="slot-input"
-            :class="`slot--${slotState(index)}`"
-            :style="{ width: slotWidth(index) }"
-            type="text"
-            autocomplete="off"
-            autocorrect="off"
-            autocapitalize="off"
-            spellcheck="false"
-            enterkeyhint="next"
-            :disabled="terminated"
-            :aria-label="`第 ${index + 1} 个单词`"
-            :aria-current="index === activeSlot ? 'true' : undefined"
-            @focus="setActiveSlot(index)"
-            @input="onSlotInput(index, $event)"
-            @keydown.space.prevent="onSpace(index)"
-            @keydown.backspace="onBackspace(index, $event)"
-            @keydown.enter.prevent="onEnter"
-            @compositionstart="onCompositionStart"
-            @compositionend="onCompositionEnd(index)"
-            @paste.prevent="onPaste(index, $event)"
-          />
+        <div class="cloze-line">
+          <template v-for="(part, partIndex) in clozeParts" :key="partIndex">
+            <span v-if="part.kind === 'TEXT'" class="cloze-text">{{ part.text }}</span>
+            <span v-else class="cloze-blank">
+              <template v-for="word in part.words" :key="word.wordIndex">
+                <span class="cloze-word">
+                  <input
+                    :ref="(element) => setSlotRef(word.wordIndex, element)"
+                    :value="slotValues[word.wordIndex] ?? ''"
+                    class="slot-input"
+                    :class="`slot--${slotState(word.wordIndex)}`"
+                    :style="{ width: slotWidth(word.wordIndex) }"
+                    type="text"
+                    autocomplete="off"
+                    autocorrect="off"
+                    autocapitalize="off"
+                    spellcheck="false"
+                    enterkeyhint="next"
+                    :disabled="terminated"
+                    :aria-label="`第 ${word.wordIndex + 1} 个空词`"
+                    :aria-current="word.wordIndex === activeSlot ? 'true' : undefined"
+                    @focus="setActiveSlot(word.wordIndex)"
+                    @input="onSlotInput(word.wordIndex, $event)"
+                    @blur="onSlotBlur(word.wordIndex)"
+                    @keydown.space.prevent
+                    @keydown.backspace="onBackspace(word.wordIndex, $event)"
+                    @keydown.enter.prevent="onEnter"
+                    @compositionstart="onCompositionStart"
+                    @compositionend="onCompositionEnd(word.wordIndex)"
+                    @paste.prevent="onPaste(word.wordIndex, $event)"
+                  />
+                  <span v-if="word.trailing" class="cloze-punctuation">{{ word.trailing }}</span>
+                </span>
+              </template>
+            </span>
+          </template>
         </div>
 
-        <p class="typing-hint">输入一个单词后按空格跳到下一词；按 Enter 或点击「检查」提交整句。</p>
+        <p class="typing-hint">
+          每打完一个词会自动判断对错并跳到下一空，不需要按空格；全部填完后按 Enter 或点击「检查」提交。
+        </p>
 
         <p class="feedback-note" :class="{ 'feedback-note--error': Boolean(detailNote) }" aria-live="polite">
           {{ statusMessage }}

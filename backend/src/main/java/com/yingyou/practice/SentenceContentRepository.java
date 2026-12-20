@@ -28,7 +28,9 @@ public class SentenceContentRepository {
                         select id, prompt_zh, context_zh, canonical_en,
                                answer_variants::text as answer_variants,
                                explanation_segments::text as explanation_segments,
-                               explanation_zh, grammar_tags::text as grammar_tags
+                               explanation_zh, grammar_tags::text as grammar_tags,
+                               target_lexemes::text as target_lexemes,
+                               difficulty, primary_skill
                         from sentence_version
                         where id = :id
                         """)
@@ -44,6 +46,7 @@ public class SentenceContentRepository {
         ExplanationSegmentView[] segments = objectMapper.readValue(
                 rs.getString("explanation_segments"), ExplanationSegmentView[].class);
         String[] grammarTags = objectMapper.readValue(rs.getString("grammar_tags"), String[].class);
+        String[] targetLexemes = objectMapper.readValue(rs.getString("target_lexemes"), String[].class);
         return new SentenceContent(
                 rs.getString("id"),
                 rs.getString("prompt_zh"),
@@ -52,7 +55,10 @@ public class SentenceContentRepository {
                 List.of(variants),
                 List.of(segments),
                 rs.getString("explanation_zh"),
-                List.of(grammarTags));
+                List.of(grammarTags),
+                List.of(targetLexemes),
+                rs.getString("difficulty"),
+                rs.getString("primary_skill"));
     }
 
     public record SentenceContent(
@@ -63,7 +69,10 @@ public class SentenceContentRepository {
             List<String> answerVariants,
             List<ExplanationSegmentView> explanationSegments,
             String explanationZh,
-            List<String> grammarTags
+            List<String> grammarTags,
+            List<String> targetLexemes,
+            String difficulty,
+            String primarySkill
     ) {
     }
 }
