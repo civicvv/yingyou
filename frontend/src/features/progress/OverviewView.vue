@@ -71,7 +71,7 @@ async function loadCourses() {
     </header>
 
     <div class="page-actions">
-      <RouterLink class="button button-ghost" to="/assessment">测词汇</RouterLink>
+      <RouterLink class="button button-ghost" to="/assessment">水平测试</RouterLink>
       <RouterLink class="button button-ghost" to="/personalized">定制练习</RouterLink>
     </div>
 

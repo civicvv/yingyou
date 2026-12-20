@@ -20,7 +20,12 @@ export const router = createRouter({
     { path: '/', redirect: '/courses' },
     { path: '/courses', name: 'courses', component: CoursesView },
     { path: '/overview', name: 'overview', component: OverviewView },
-    { path: '/assessment', name: 'assessment', component: AssessmentView },
+    {
+      path: '/assessment',
+      name: 'assessment',
+      component: () => import('@/features/assessment/LevelAssessmentView.vue'),
+    },
+    { path: '/assessment/vocabulary', name: 'vocabulary-assessment', component: AssessmentView },
     {
       path: '/assessment/:sessionId/result',
       name: 'assessment-result',

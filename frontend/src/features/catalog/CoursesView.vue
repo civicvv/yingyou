@@ -66,7 +66,7 @@ async function loadMyCourses() {
       <h1>从一门短课开始</h1>
       <p class="lede">看中文，敲英文。每天练几句，表达更自然。</p>
       <div class="page-actions">
-        <RouterLink class="button" to="/assessment"><Icon name="quiz" />快速测词汇</RouterLink>
+        <RouterLink class="button" to="/assessment"><Icon name="quiz" />水平测试</RouterLink>
         <RouterLink class="button button-ghost" to="/personalized"><Icon name="target" />定制练习</RouterLink>
       </div>
     </header>

@@ -108,7 +108,7 @@ function advance(next: AssessmentSession) {
 </script>
 
 <template>
-  <section class="assessment-page" aria-label="快速测词汇">
+  <section class="assessment-page" aria-label="词汇专项测试">
     <p v-if="loading" class="notice">正在准备试卷…</p>
     <p v-if="error" class="notice notice-error" role="alert">{{ error }}</p>
 
@@ -154,6 +154,7 @@ function advance(next: AssessmentSession) {
   </section>
 </template>
 
+<style scoped src="./answer-feedback.css"></style>
 <style scoped>
 .assessment-page {
   width: min(100%, 820px);
@@ -200,10 +201,7 @@ progress::-moz-progress-bar { background: #1ea9f9; }
 .question {
   width: min(100%, 540px);
   margin: clamp(1rem, 4vh, 3rem) auto 0;
-  animation: enter 260ms ease-out;
 }
-
-.question.leaving { animation: leave 170ms ease-in both; }
 
 h1 {
   margin: 0;
@@ -264,73 +262,7 @@ button {
 
 button:disabled { cursor: default; opacity: 1; }
 
-.assessment-option {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  padding: 0.8rem 1.1rem;
-  font-size: 1.1rem;
-  color: var(--ink);
-  background: white;
-  border: 2px solid var(--edge, var(--line));
-  border-radius: 16px;
-  box-shadow: 0 4px var(--edge, var(--line));
-  transition: background 140ms, color 140ms, transform 120ms, border-color 140ms, box-shadow 140ms;
-}
-
-.option-key {
-  display: grid;
-  place-items: center;
-  width: 1.9rem;
-  height: 1.9rem;
-  border-radius: 9px;
-  border: 2px solid var(--edge, var(--line));
-  color: var(--muted);
-  font-size: 0.95rem;
-}
-
-.assessment-option > svg { margin-left: auto; }
-@media (hover: hover) {
-  .assessment-option:enabled:hover {
-    --edge: #95d4ff;
-    background: #f0faff;
-    transform: translateY(-2px);
-  }
-}
-
-.assessment-option:enabled:active,
-.assessment-option.selected {
-  --edge: #47b6ff;
-  transform: translateY(3px);
-  box-shadow: 0 1px var(--edge);
-  background: var(--accent-soft);
-  color: var(--accent-strong);
-  z-index: 1;
-}
-
-.selected .option-key {
-  color: white;
-  background: var(--edge);
-}
-
-[data-feedback="CORRECT"] { --feedback-color: #16733b; }
-[data-feedback="INCORRECT"] { --feedback-color: var(--error); }
-[data-feedback="CORRECT"] .selected {
-  --edge: #48c559;
-  color: var(--feedback-color);
-  background: #d8facd;
-  animation: pop 420ms both;
-}
-
 [data-feedback="CORRECT"] img { animation: cheer 600ms ease-in-out; }
-
-[data-feedback="INCORRECT"] .selected {
-  --edge: #ff7985;
-  color: var(--feedback-color);
-  background: #ffe3e7;
-  animation: shake 380ms ease-in-out;
-}
 
 .skip {
   display: block;
@@ -354,28 +286,10 @@ button:disabled { cursor: default; opacity: 1; }
   font-weight: bold;
 }
 
-@keyframes enter {
-  from { opacity: 0; transform: translateX(12px); }
-}
-@keyframes leave {
-  to { opacity: 0; transform: translateX(-12px); }
-}
-@keyframes pop {
-  0% { transform: scale(0.97); }
-  48% { transform: scale(1.04); }
-  100% { transform: scale(1); }
-}
 @keyframes cheer {
   30% { transform: translateY(-15px) rotate(-8deg); }
   60% { transform: translateY(0) rotate(4deg); }
 }
-@keyframes shake {
-  0%, 100% { transform: translateX(0); }
-  18%, 52% { transform: translateX(-6px); }
-  35%, 69% { transform: translateX(5px); }
-  85% { transform: translateX(-2px); }
-}
-
 @media (max-width: 600px), (max-height: 780px) {
   .question { margin-top: 1rem; }
   .question-example { margin: 0.85rem 0 1rem; gap: 1rem; }

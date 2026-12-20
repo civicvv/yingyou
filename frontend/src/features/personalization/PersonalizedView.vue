@@ -122,7 +122,7 @@ async function start() {
 
       <p v-if="!preferences.lastAssessmentAt" class="notice">
         还没有词汇测评结果，当前按 V1 / D1 起步。
-        <RouterLink to="/assessment">先测词汇</RouterLink>
+        <RouterLink to="/assessment/vocabulary">词汇专项测试</RouterLink>
       </p>
 
       <div class="preference-form">
@@ -164,7 +164,7 @@ async function start() {
       <div class="page-actions">
         <button type="button" class="button button-ghost" :disabled="busy" @click="save">保存偏好</button>
         <button type="button" class="button" :disabled="busy" @click="start">开始下一批</button>
-        <RouterLink v-if="preferences.lastAssessmentAt" class="button button-ghost" to="/assessment">重新测词汇</RouterLink>
+        <RouterLink class="button button-ghost" to="/assessment">水平测试</RouterLink>
       </div>
 
       <div v-if="batch" class="notice">

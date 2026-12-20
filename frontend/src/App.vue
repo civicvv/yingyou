@@ -27,8 +27,8 @@ onMounted(() => {
           <Icon name="book" />课程
         </RouterLink>
         <RouterLink class="header-link" to="/overview"><Icon name="chart" />学习概览</RouterLink>
-        <RouterLink class="header-link" to="/assessment" :class="{ 'router-link-active': $route.name === 'assessment-result' }">
-          <Icon name="quiz" />测词汇
+        <RouterLink class="header-link" to="/assessment" :class="{ 'router-link-active': $route.name === 'assessment-result' || $route.name === 'vocabulary-assessment' }">
+          <Icon name="quiz" />水平测试
         </RouterLink>
         <RouterLink class="header-link" to="/personalized"><Icon name="target" />定制练习</RouterLink>
       </nav>
