@@ -6,6 +6,7 @@ import { useIdentityStore } from '@/features/account/identity'
 import { fetchMyCourses, percentText, type MyCourse } from '@/features/progress/api'
 import type { CourseSummary } from '@/shared/api/types'
 import { examTrackLabel, fetchCourses } from './api'
+import Icon from '@/shared/Icon.vue'
 
 const identity = useIdentityStore()
 const { kind } = storeToRefs(identity)
@@ -60,16 +61,17 @@ async function loadMyCourses() {
 
 <template>
   <section class="page">
-    <header class="page-heading">
-      <p class="eyebrow">我的课程</p>
+    <header class="page-heading course-hero">
+      <img src="@/assets/penguin.svg" alt="" class="hero-mascot" />
       <h1>从一门短课开始</h1>
-      <p class="lede">选择课程，按课节练习中译英整句表达；也可以先测词汇，按目标生成定制批次。</p>
+      <p class="lede">看中文，敲英文。每天练几句，表达更自然。</p>
+      <div class="page-actions">
+        <RouterLink class="button" to="/assessment"><Icon name="quiz" />快速测词汇</RouterLink>
+        <RouterLink class="button button-ghost" to="/personalized"><Icon name="target" />定制练习</RouterLink>
+      </div>
     </header>
 
-    <div class="page-actions">
-      <RouterLink class="button" to="/assessment">快速测词汇</RouterLink>
-      <RouterLink class="button button-ghost" to="/personalized">定制练习</RouterLink>
-    </div>
+    <h2 class="course-list-title">我的课程</h2>
 
     <p v-if="loading" class="notice">正在加载课程…</p>
     <p v-else-if="error" class="notice notice-error">{{ error }}</p>
@@ -77,11 +79,14 @@ async function loadMyCourses() {
 
     <ul v-else class="course-list">
       <li v-for="course in courses" :key="course.id" class="course-card">
+        <img src="@/assets/books.svg" alt="" class="course-art" />
         <div class="course-card-body">
-          <span class="track-tag">{{ examTrackLabel(course.examTrack) }}</span>
-          <h2>{{ course.title }}</h2>
+          <div class="course-meta">
+            <span class="track-tag">{{ examTrackLabel(course.examTrack) }}</span>
+            <Icon name="layers" /> {{ course.lessonCount }} 个课节
+          </div>
+          <h3>{{ course.title }}</h3>
           <p class="course-summary">{{ course.summary }}</p>
-          <p class="course-meta">{{ course.lessonCount }} 个课节</p>
           <p v-if="myCoursesById.get(course.id)" class="course-progress">
             已完成 {{ myCoursesById.get(course.id)!.completedLessonCount }} /
             {{ myCoursesById.get(course.id)!.lessonCount }} 课节 ·
@@ -103,7 +108,7 @@ async function loadMyCourses() {
             class="button button-ghost"
             :to="{ name: 'course-detail', params: { courseId: course.id } }"
           >
-            查看课节
+            查看课节 <Icon name="arrow" />
           </RouterLink>
         </div>
       </li>

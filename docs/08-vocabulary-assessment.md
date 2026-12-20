@@ -42,7 +42,7 @@
 | --- | --- |
 | `POST /vocabulary-assessments` | `{requestId}`。复用当前学习者进行中的测评，否则创建新测评。 |
 | `GET /vocabulary-assessments/{id}` | 返回当前题、已答数、总题数和修订号。选项只含展示值和不透明 ID。 |
-| `POST /vocabulary-assessments/{id}/answers` | `{requestId,revision,itemId,optionId}`。提交一题并推进；末题同事务生成结果，完成前服务端响应仅返回推进后的试卷视图。 |
+| `POST /vocabulary-assessments/{id}/answers` | `{requestId,revision,itemId,optionId?,unknown}`。返回推进后的试卷视图和本次作答的 `feedback`（`CORRECT`、`INCORRECT` 或 `UNKNOWN`）。不返回正确选项。末题同事务生成结果。前端展示反馈后再切题或显示结果。 |
 | `GET /vocabulary-assessments/{id}/result` | 仅已完成且归属当前学习者时返回各段统计、`vocabBand`、结果质量、覆盖上限和算法版本。已启用数值展示且未达到覆盖上限时附估算区间。 |
 | `GET /me/vocabulary-assessments` | 分页获取个人历史。个人推荐使用最新完成结果，按 `completedAt, id` 排序。 |
 

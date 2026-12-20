@@ -3,39 +3,39 @@ import { storeToRefs } from 'pinia'
 import { onMounted } from 'vue'
 import { RouterLink, RouterView } from 'vue-router'
 import { useIdentityStore } from '@/features/account/identity'
+import Icon from '@/shared/Icon.vue'
 
 const identity = useIdentityStore()
-const { kind, learnerId, nickname, email, loading, error } = storeToRefs(identity)
+const { kind, nickname, email, loading, error } = storeToRefs(identity)
 
 onMounted(() => {
   void identity.loadSession()
 })
 
-function shortId(id: string) {
-  return id.slice(0, 8)
-}
 </script>
 
 <template>
   <div class="app-shell">
     <header class="app-header">
-      <RouterLink to="/courses" class="brand">
-        <span class="brand-mark">Y</span>
-        <span class="brand-text">
-          <strong>英语整句打字训练</strong>
-          <small>看中文，敲英文</small>
-        </span>
+      <RouterLink to="/courses" class="brand" aria-label="英游 · 英语整句打字训练">
+        <img src="@/assets/penguin.svg" alt="" width="48" height="50" />
+        英游
       </RouterLink>
 
+      <nav aria-label="主要导航">
+        <RouterLink class="header-link" to="/courses" :class="{ 'router-link-active': $route.name === 'course-detail' }">
+          <Icon name="book" />课程
+        </RouterLink>
+        <RouterLink class="header-link" to="/overview"><Icon name="chart" />学习概览</RouterLink>
+        <RouterLink class="header-link" to="/assessment" :class="{ 'router-link-active': $route.name === 'assessment-result' }">
+          <Icon name="quiz" />测词汇
+        </RouterLink>
+        <RouterLink class="header-link" to="/personalized"><Icon name="target" />定制练习</RouterLink>
+      </nav>
       <div class="identity">
-        <RouterLink class="header-link" to="/overview">学习概览</RouterLink>
-        <RouterLink class="header-link" to="/assessment">测词汇</RouterLink>
-        <RouterLink class="header-link" to="/personalized">定制练习</RouterLink>
         <span v-if="kind === 'UNKNOWN'" class="identity-text">正在识别身份</span>
         <template v-else-if="kind === 'GUEST'">
-          <span class="identity-text">
-            访客 · <code>{{ learnerId ? shortId(learnerId) : '' }}</code>
-          </span>
+          <span class="identity-text">访客</span>
           <RouterLink class="button button-ghost button-small" to="/login">登录</RouterLink>
         </template>
         <RouterLink v-else-if="kind === 'ACCOUNT'" class="header-link" to="/account">

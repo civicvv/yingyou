@@ -16,8 +16,10 @@ public final class AssessmentViews {
                            String contextEn, List<OptionView> options) {
     }
 
+    public enum AnswerFeedback { CORRECT, INCORRECT, UNKNOWN }
+
     public record SessionView(UUID id, String status, int position, int total, long revision,
-                              int answeredCount, ItemView currentItem) {
+                              int answeredCount, ItemView currentItem, AnswerFeedback feedback) {
     }
 
     public record BandStatView(int band, int correct, int unknown, int total, double correctedRatio) {

@@ -14,6 +14,8 @@ export interface AssessmentItem {
   options: AssessmentOption[]
 }
 
+export type AnswerFeedback = 'CORRECT' | 'INCORRECT' | 'UNKNOWN'
+
 export interface AssessmentSession {
   id: string
   status: 'OPEN' | 'COMPLETED'
@@ -69,7 +71,9 @@ export function submitAssessmentAnswer(
     unknown: boolean
   },
 ) {
-  return api.post<AssessmentSession>(`/vocabulary-assessments/${sessionId}/answers`, body)
+  return api.post<AssessmentSession & { feedback: AnswerFeedback }>(
+    `/vocabulary-assessments/${sessionId}/answers`, body,
+  )
 }
 
 export function fetchAssessmentResult(sessionId: string) {

@@ -4,6 +4,7 @@ import com.yingyou.account.Learner;
 import com.yingyou.account.LearnerRepository;
 import com.yingyou.assessment.AssessmentRequests.CreateAssessmentRequest;
 import com.yingyou.assessment.AssessmentRequests.SubmitAnswerRequest;
+import com.yingyou.assessment.AssessmentViews.AnswerFeedback;
 import com.yingyou.assessment.AssessmentViews.BandStatView;
 import com.yingyou.assessment.AssessmentViews.HistoryView;
 import com.yingyou.assessment.AssessmentViews.ItemView;
@@ -26,6 +27,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.List;
@@ -89,6 +91,9 @@ public class AssessmentService {
 
         int position = 1;
         for (VocabItemRow item : ordered) {
+            // Randomize once and grade against this same snapshot after a reload.
+            List<Option> options = Arrays.asList(parseOptions(item.getOptions()));
+            Collections.shuffle(options);
             jdbcClient.sql("""
                             insert into assessment_item (session_id, position, item_version_id, options)
                             values (:sessionId, :position, :itemId, :options::jsonb)
@@ -96,7 +101,7 @@ public class AssessmentService {
                     .param("sessionId", session.getId())
                     .param("position", position++)
                     .param("itemId", item.getId())
-                    .param("options", item.getOptions())
+                    .param("options", objectMapper.writeValueAsString(options))
                     .update();
         }
         saveRequest(learnerId, request.requestId(), digest, session.getId());
@@ -113,6 +118,15 @@ public class AssessmentService {
         AssessmentSession session = sessionRepository.findByIdForUpdate(sessionId)
                 .orElseThrow(() -> ApiException.notFound("SESSION_NOT_FOUND", "测评会话不存在"));
         requireOwner(session, learnerId);
+        String digest = digest(request.actionDigest());
+        Optional<StoredCommand> previous = command(sessionId, request.requestId());
+        if (previous.isPresent()) {
+            StoredCommand stored = previous.get();
+            if (!stored.digest().equals(digest)) {
+                throw conflict("REQUEST_ID_CONFLICT", "相同请求号对应不同作答内容");
+            }
+            return objectMapper.readValue(stored.responseBody(), SessionView.class);
+        }
         if (!session.isOpen()) {
             throw conflict("SESSION_COMPLETED", "测评已完成");
         }
@@ -123,14 +137,8 @@ public class AssessmentService {
         ItemRow current = currentItem(session.getId(), session.getPosition())
                 .orElseThrow(() -> new IllegalStateException("测评会话缺少当前题项"));
 
-        String digest = digest(request.actionDigest());
-        Optional<StoredCommand> previous = command(sessionId, request.requestId());
-        if (previous.isPresent()) {
-            StoredCommand stored = previous.get();
-            if (!stored.digest().equals(digest)) {
-                throw conflict("REQUEST_ID_CONFLICT", "相同请求号对应不同作答内容");
-            }
-            return objectMapper.readValue(stored.responseBody(), SessionView.class);
+        if (!current.itemVersionId().equals(request.itemId())) {
+            throw conflict("ITEM_CONFLICT", "题目已更新，请重新读取测评");
         }
 
         boolean unknown = request.unknown();
@@ -146,7 +154,10 @@ public class AssessmentService {
         if (!unknown) {
             Option[] options = parseOptions(current.options());
             correct = Arrays.stream(options)
-                    .anyMatch(option -> option.id().equals(optionId) && option.correct());
+                    .filter(option -> option.id().equals(optionId))
+                    .findFirst()
+                    .orElseThrow(() -> ApiException.badRequest("INVALID_OPTION", "选项不属于当前题目"))
+                    .correct();
         }
 
         Instant now = Instant.now();
@@ -171,7 +182,9 @@ public class AssessmentService {
             saveResult(session, now);
         }
 
-        SessionView response = view(session);
+        AnswerFeedback feedback = unknown ? AnswerFeedback.UNKNOWN
+                : correct ? AnswerFeedback.CORRECT : AnswerFeedback.INCORRECT;
+        SessionView response = view(session, feedback);
         jdbcClient.sql("""
                         insert into assessment_command
                             (session_id, request_id, request_digest, revision, response_body, created_at)
@@ -305,6 +318,10 @@ public class AssessmentService {
     }
 
     private SessionView view(AssessmentSession session) {
+        return view(session, null);
+    }
+
+    private SessionView view(AssessmentSession session, AnswerFeedback feedback) {
         int answered = jdbcClient.sql("select count(*) from assessment_answer where session_id = :sessionId")
                 .param("sessionId", session.getId())
                 .query((rs, rowNum) -> rs.getInt(1))
@@ -322,7 +339,7 @@ public class AssessmentService {
                     .orElse(null);
         }
         return new SessionView(session.getId(), session.getStatus(), session.getPosition(),
-                session.getTotal(), session.getRevision(), answered, item);
+                session.getTotal(), session.getRevision(), answered, item, feedback);
     }
 
     private Optional<ItemRow> currentItem(UUID sessionId, int position) {
